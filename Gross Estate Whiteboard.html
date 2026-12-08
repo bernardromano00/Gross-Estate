@@ -1,0 +1,1007 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Gross Estate Whiteboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&family=Lilita+One&family=Bangers&family=Nunito:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap">
+<style>
+/* Layout: a video player. A white 16:9 whiteboard where a hand draws doodles scene by scene,
+   closed captions over the bottom of the board, transport controls underneath. */
+:root{
+  --player:#141619;
+  --bar:#1d2025;
+  --chrome:#e9ebef;
+  --chrome-dim:#9aa1ab;
+  --board:#ffffff;
+  --ink:#1d1d1f;
+  --red:#e0403a;
+  --green:#2f9e44;
+  --blue:#2f6fd6;
+  --yellow:#ffd43b;
+  --hand:"Patrick Hand","Comic Sans MS","Segoe Print",cursive;
+  --marker:"Kalam","Comic Sans MS","Segoe Print",cursive;
+  --ui:"Roboto","Segoe UI",Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--player);color:var(--chrome);font-family:var(--ui);overflow:hidden}
+button,select{font:inherit;color:inherit}
+[hidden]{display:none!important} /* keeps hidden controls hidden in a saved copy too */
+button:focus-visible,select:focus-visible,.prog:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+
+.app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.screen{display:flex;align-items:center;justify-content:center;min-height:0;padding-block:12px 6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.boardwrap{position:relative;width:min(100%,calc((100dvh - 130px) * 16 / 9));aspect-ratio:16/9;max-width:100%;background:var(--board);border-radius:6px;overflow:hidden;container-type:inline-size;box-shadow:0 10px 40px rgba(0,0,0,.45);cursor:pointer}
+svg.board{display:block;width:100%;height:100%}
+
+/* drawing engine */
+.s{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.it{visibility:hidden}
+.it.go{visibility:visible}
+.it .s{stroke-dasharray:1 1;stroke-dashoffset:1}
+.it .f{opacity:0}
+.it.go .s{animation:draw var(--d,1s) ease-in-out forwards}
+.it.go .f{animation:fillin .45s ease calc(var(--d,1s) * .55) forwards}
+.it.tx{clip-path:inset(-15% 100% -15% -3%)}
+.it.tx.go{animation:wipe var(--d,1s) linear forwards}
+.it.inst .s{animation:none;stroke-dashoffset:0}
+.it.inst .f{animation:none;opacity:1}
+.it.tx.inst{animation:none;clip-path:none}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fillin{to{opacity:1}}
+@keyframes wipe{to{clip-path:inset(-15% -3% -15% -3%)}}
+#content{transition:opacity .35s}
+#content.out{opacity:0}
+
+#hand .hwig{transform-box:view-box}
+#hand.busy .hwig{animation:wig .16s ease-in-out infinite alternate}
+@keyframes wig{from{transform:translate(-2px,1px)}to{transform:translate(3px,-2px)}}
+
+/* captions */
+.cc{position:absolute;left:0;right:0;bottom:3.2%;display:flex;justify-content:center;pointer-events:none;padding:0 6%}
+.cc span{background:rgba(8,8,8,.82);color:#fff;font-family:var(--ui);font-size:max(12px,2.15cqw);line-height:1.3;padding:.18em .5em;border-radius:3px;text-align:center;max-width:100%;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.cc span:empty{display:none}
+
+.bigplay{position:absolute;inset:0;margin:auto;width:max(64px,11cqw);height:max(64px,11cqw);border-radius:50%;border:0;background:rgba(224,64,58,.95);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.bigplay svg{width:42%;height:42%;fill:#fff;margin-left:8%}
+.bigplay:hover{background:var(--red)}
+.bigplay[hidden]{display:none}
+
+/* transport */
+.bar{background:var(--bar);padding-block:8px calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:8px}
+.prog{position:relative;height:16px;display:flex;align-items:center;cursor:pointer}
+.prog .track{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(233,235,239,.18)}
+.prog .fill{position:absolute;left:0;height:4px;border-radius:2px;background:var(--red);width:0;transition:width .3s}
+.prog .tick{position:absolute;top:5px;width:2px;height:6px;background:var(--bar)}
+/* YouTube-style hover preview: a live thumbnail of the board at that moment, with time and scene */
+.prog .hov{position:absolute;left:0;height:4px;border-radius:2px;background:rgba(233,235,239,.35);width:0;pointer-events:none}
+.prog .tip{position:absolute;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:20}
+.prog .tip[hidden]{display:none}
+.prog .tip .thumb{width:208px;aspect-ratio:16/9;background:#fff;border:2px solid #fff;border-radius:8px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.55)}
+.prog .tip .thumb svg{display:block;width:100%;height:100%}
+.prog .tip .lab{background:rgba(18,18,18,.88);color:#fff;font-size:12px;padding:4px 12px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.prog .tip .thumb{width:150px}}
+.tc{font-variant-numeric:tabular-nums;font-size:13px;color:var(--chrome);white-space:nowrap;padding:0 6px}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.btn{background:transparent;border:0;border-radius:4px;height:36px;min-width:36px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px;color:var(--chrome)}
+.btn:hover{background:rgba(255,255,255,.08)}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.btn.on{color:var(--yellow)}
+.ttl{font-size:13px;color:var(--chrome-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 140px}
+.ttl b{color:var(--chrome);font-weight:500}
+select.scenes{background:#2a2e35;border:1px solid #3a3f47;border-radius:4px;height:34px;padding:0 8px;max-width:240px;font-size:13px}
+/* annotation */
+.app.annotating .boardwrap{width:min(100%,calc((100dvh - 182px) * 16 / 9));cursor:crosshair}
+.boardwrap.annot svg.board{touch-action:none}
+.boardwrap.annot[data-tool="select"]{cursor:default}
+.boardwrap.annot[data-tool="text"]{cursor:text}
+.boardwrap.annot[data-tool="erase"]{cursor:cell}
+.boardwrap.annot[data-tool="pan"],.boardwrap.panning{cursor:grab}
+.sel-rect{fill:rgba(47,111,214,.06);stroke:#2f6fd6;stroke-width:2;stroke-dasharray:8 6}
+.annobar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-top:1px solid #2c3038;padding-top:8px}
+.tool{background:transparent;border:0;border-radius:4px;height:34px;min-width:34px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;color:var(--chrome);font-size:13px}
+.tool:hover{background:rgba(255,255,255,.08)}
+.tool.act{background:#3a3f47;color:var(--yellow)}
+.tool:disabled{opacity:.35;cursor:default}
+.tool svg{width:16px;height:16px;fill:currentColor}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid #3a3f47;cursor:pointer;padding:0;margin:0 1px}
+.sw.act{border-color:#fff;box-shadow:0 0 0 2px #141619 inset}
+.sz{font-weight:700;font-size:12px}
+.sep{width:1px;height:22px;background:#3a3f47;margin:0 4px}
+.zoomlbl{font-variant-numeric:tabular-nums;min-width:44px;text-align:center;font-size:13px}
+.savestate{font-size:12px;color:var(--chrome-dim);margin-left:auto;white-space:nowrap}
+textarea.ann-edit{position:absolute;z-index:6;margin:0;border:2px dashed #2f6fd6;border-radius:4px;background:rgba(255,255,255,.92);font-family:var(--hand);line-height:1.15;padding:2px 4px;resize:none;overflow:hidden;min-width:60px;outline:none;color-scheme:light;box-sizing:border-box;white-space:pre}
+@media (max-width:560px){.ttl{flex-basis:100%;order:-1}.btn .lbl{display:none}select.scenes{max-width:150px}.tool .lbl{display:none}.savestate{flex-basis:100%;margin-left:0}}
+@media (prefers-reduced-motion:reduce){#content{transition:none}}
+</style>
+
+<div class="app">
+  <div class="screen">
+    <div class="boardwrap" id="boardwrap">
+      <svg class="board" id="board" viewBox="0 0 1280 720" role="img" aria-label="Whiteboard drawing">
+        <rect width="1280" height="720" fill="#ffffff"/>
+        <g id="ghost" style="pointer-events:none"></g><g id="content"></g>
+        <g id="annots"></g>
+        <g id="selbox"></g>
+        <g id="hand" style="transform:translate(1420px,820px)">
+          <g class="hwig">
+            <g transform="rotate(-28)">
+              <rect x="-25" y="128" width="64" height="80" rx="10" fill="#4a7bd0" stroke="#1d1d1f" stroke-width="3"/>
+              <rect x="-8" y="8" width="16" height="96" rx="4" fill="#2b2b2b" stroke="#1d1d1f" stroke-width="3"/>
+              <path d="M-8 9 L0 -3 L8 9 Z" fill="#1d1d1f"/>
+              <rect x="-8" y="14" width="16" height="14" fill="#e0403a"/>
+              <path d="M-30 62 Q-44 96 -24 134 Q14 156 44 128 Q58 96 38 62 Q12 46 -30 62 Z" fill="#f2c9a5" stroke="#1d1d1f" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M-22 74 Q-2 68 14 76 M-20 92 Q0 86 18 94 M-16 110 Q2 104 18 112" fill="none" stroke="#1d1d1f" stroke-width="2.5" stroke-linecap="round"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      <div class="cc" aria-live="polite"><span id="cc"></span></div>
+      <button class="bigplay" id="bigplay" type="button" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z"/></svg></button>
+      <textarea class="ann-edit" id="annEdit" hidden rows="1" aria-label="Annotation text" spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="prog" id="prog" tabindex="0" role="slider" aria-label="Scene position" aria-valuemin="1" aria-valuenow="1"><div class="track"></div><div class="fill" id="fill"></div><div class="hov" id="hov"></div><div class="tip" id="tip" hidden><div class="thumb"><svg viewBox="0 0 1280 720" aria-hidden="true"><rect width="1280" height="720" fill="#ffffff"/><g id="tipG"></g></svg></div><span class="lab" id="tipLab"></span></div></div>
+    <div class="ctrl">
+      <button class="btn" id="prevBtn" type="button" aria-label="Previous line"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zM14 2v12L5 8z"/></svg></button>
+      <button class="btn" id="playBtn" type="button" aria-label="Play"><svg viewBox="0 0 16 16" id="playIco"><path d="M3 1.5v13l11-6.5z"/></svg></button>
+      <button class="btn" id="nextBtn" type="button" aria-label="Next line"><svg viewBox="0 0 16 16"><path d="M12 2h2v12h-2zM2 2v12l9-6z"/></svg></button>
+      <span class="tc" id="tc" title="Elapsed / estimated total running time">00:00 / 00:00</span>
+      <div class="ttl" id="ttl"><b>Gross Estate</b> · Scene 1</div>
+      <select class="scenes" id="sceneSel" aria-label="Jump to scene"></select>
+      <button class="btn" id="annoBtn" type="button" aria-pressed="false" title="Annotate (A)"><svg viewBox="0 0 16 16"><path d="M11.5 1.5l3 3L5 14H2v-3z"/></svg><span class="lbl">Annotate</span></button>
+      <button class="btn on" id="voiceBtn" type="button" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10L5 10H2zM11 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6 6 0 0 1 0 9" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M2 6h3l4-3v10L5 10H2z"/></svg><span class="lbl" id="voiceLbl">Voice on</span></button>
+      <select class="scenes" id="voiceSel" aria-label="Narrator voice" style="max-width:150px">
+        <option value="buttery" selected>Voice: Male</option>
+      </select>
+      <select class="scenes" id="speedSel" aria-label="Playback speed" title="Playback speed" style="max-width:80px">
+        <option value="0.5">x0.5</option>
+        <option value="0.75">x0.75</option>
+        <option value="1" selected>x1</option>
+        <option value="1.5">x1.5</option>
+        <option value="2">x2.0</option>
+      </select>
+      <button class="btn on" id="ccBtn" type="button" aria-pressed="true"><span style="font-weight:700;font-size:12px;border:1.5px solid currentColor;border-radius:3px;padding:0 3px">CC</span></button>
+      <button class="btn" id="fsBtn" type="button" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
+    </div>
+    <div class="annobar" id="annobar" hidden>
+      <button class="tool" type="button" data-tool="select" title="Select, move and edit (V)"><svg viewBox="0 0 16 16"><path d="M3 1l10 7-4.5 1 2.5 5-2 1-2.5-5L3 13z"/></svg><span class="lbl">Edit</span></button>
+      <button class="tool act" type="button" data-tool="pen" title="Pen (P)"><svg viewBox="0 0 16 16"><path d="M11.5 1.5l3 3L5 14H2v-3z"/></svg><span class="lbl">Pen</span></button>
+      <button class="tool" type="button" data-tool="hl" title="Highlighter (H)"><svg viewBox="0 0 16 16"><path d="M10 1l5 5-6 6H5V8zM2 13.5h8V15H2z"/></svg><span class="lbl">Highlight</span></button>
+      <button class="tool" type="button" data-tool="text" title="Text (T)"><svg viewBox="0 0 16 16"><path d="M2 2h12v3h-1.5V3.5H9V13h2v1.5H5V13h2V3.5H3.5V5H2z"/></svg><span class="lbl">Text</span></button>
+      <button class="tool" type="button" data-tool="erase" title="Eraser (E)"><svg viewBox="0 0 16 16"><path d="M9.5 1.8l4.7 4.7-6.8 6.8H4.6L1.8 10.5zM8 14.2h6.5v1.3H8z"/></svg><span class="lbl">Erase</span></button>
+      <button class="tool" type="button" data-tool="pan" title="Pan (G, or hold Space)"><svg viewBox="0 0 16 16"><path d="M6 1.5a1 1 0 0 1 2 0V7h.5V2.5a1 1 0 0 1 2 0V7h.5V4a1 1 0 0 1 2 0v6c0 3-2 5-5 5S3.6 13.6 2.6 11.6L1 8.4a1 1 0 0 1 1.7-1L4 9.2V3a1 1 0 0 1 2 0z"/></svg><span class="lbl">Pan</span></button>
+      <span class="sep"></span>
+      <button class="sw act" type="button" data-c="#e0403a" style="background:#e0403a" aria-label="Red"></button>
+      <button class="sw" type="button" data-c="#2f6fd6" style="background:#2f6fd6" aria-label="Blue"></button>
+      <button class="sw" type="button" data-c="#2f9e44" style="background:#2f9e44" aria-label="Green"></button>
+      <button class="sw" type="button" data-c="#1d1d1f" style="background:#1d1d1f" aria-label="Black"></button>
+      <button class="sw" type="button" data-c="#ffd43b" style="background:#ffd43b" aria-label="Yellow"></button>
+      <span class="sep"></span>
+      <button class="tool sz" type="button" data-sz="0" title="Thin / small">S</button>
+      <button class="tool sz act" type="button" data-sz="1" title="Medium">M</button>
+      <button class="tool sz" type="button" data-sz="2" title="Thick / large">L</button>
+      <span class="sep"></span>
+      <button class="tool" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 16 16"><path d="M5 3L1 7l4 4V8h4a3 3 0 0 1 0 6H6v1.5h3a4.5 4.5 0 0 0 0-9H5z"/></svg></button>
+      <button class="tool" type="button" id="redoBtn" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 16 16"><path d="M11 3l4 4-4 4V8H7a3 3 0 0 0 0 6h3v1.5H7a4.5 4.5 0 0 1 0-9h4z"/></svg></button>
+      <button class="tool" type="button" id="clearBtn" title="Clear this scene's notes"><svg viewBox="0 0 16 16"><path d="M5 1h6v1.5h4V4H1V2.5h4zM2.5 5h11l-1 10.5h-9z"/></svg><span class="lbl">Clear</span></button>
+      <span class="sep"></span>
+      <button class="tool" type="button" id="zoomOut" title="Zoom out (−)" aria-label="Zoom out"><b style="font-size:18px">−</b></button>
+      <span class="zoomlbl" id="zoomLbl">100%</span>
+      <button class="tool" type="button" id="zoomIn" title="Zoom in (+)" aria-label="Zoom in"><b style="font-size:18px">+</b></button>
+      <button class="tool" type="button" id="zoomFit" title="Fit to screen (0)"><span class="lbl">Fit</span><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
+      <span class="savestate" id="saveState">Notes save per scene</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+/* ============ DRAWING PRIMITIVES ============ */
+const INK="#1d1d1f",RED="#e0403a",GREEN="#2f9e44",BLUE="#2f6fd6",YEL="#ffd43b";
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const P=(d,fill)=>(fill?`<path class="f" d="${d}" fill="${fill}"/>`:"")+`<path class="s" d="${d}"/>`;
+const C=(cx,cy,r,fill)=>(fill?`<circle class="f" cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`:"")+`<circle class="s" cx="${cx}" cy="${cy}" r="${r}"/>`;
+const R=(x,y,w,h,rx,fill)=>(fill?`<rect class="f" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"/>`:"")+`<rect class="s" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
+const E=(cx,cy,rx,ry,fill)=>(fill?`<ellipse class="f" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`:"")+`<ellipse class="s" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+const SK=(d,c,w)=>`<path class="s" d="${d}" style="stroke:${c||INK};stroke-width:${w||4}"/>`;
+const FT=(t,x,y,sz,c)=>`<text class="f" x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" dominant-baseline="central" fill="${c||INK}" font-family="'Lilita One',Impact,sans-serif" font-weight="400">${esc(t)}</text>`;
+
+/* ============ DOODLES ============ */
+const DOO={
+  capitol:()=>P("M-35 -52 A35 35 0 0 1 35 -52 Z","#bcd0e6")+SK("M0 -87 V-122")+P("M0 -122 L34 -113 L0 -104 Z",RED)+P("M-95 -10 L0 -58 L95 -10 Z","#efe9da")+R(-85,-10,170,78,0,"#f8f5ec")+SK("M-60 4 V62 M-30 4 V62 M0 4 V62 M30 4 V62 M60 4 V62",INK,5)+R(-100,68,200,16,2,"#d8d2c2"),
+  townhall:()=>R(-60,-20,120,80,0,"#f4e3c3")+P("M-70 -20 L0 -60 L70 -20 Z","#c96f4a")+R(-14,25,28,35,2,"#8a5a3c")+R(-45,0,20,18,0,"#bfe1f5")+R(25,0,20,18,0,"#bfe1f5")+SK("M0 -60 V-92")+P("M0 -92 L26 -85 L0 -78 Z",BLUE),
+  coin:()=>C(0,0,40,"#f6c343")+C(0,0,29)+FT("₱",0,2,38),
+  bill:()=>R(-62,-34,124,68,6,"#86d193")+C(0,0,20,"#c7ecca")+FT("₱",0,1,26,"#1f6b2c")+C(-44,-18,5)+C(44,18,5),
+  shield:()=>P("M0 -62 L52 -42 Q52 22 0 62 Q-52 22 -52 -42 Z","#5b8def")+P("M0 -24 L7 -8 L24 -8 L10 3 L15 20 L0 10 L-15 20 L-10 3 L-24 -8 L-7 -8 Z",YEL),
+  house:()=>P("M-55 0 L0 -48 L55 0 Z","#e8665a")+R(-42,0,84,62,0,"#f7e7c6")+R(-11,26,22,36,2,"#9a6b45")+R(14,10,18,16,0,"#bfe1f5"),
+  gavel:()=>`<g transform="rotate(-30)">`+R(-12,4,14,84,5,"#c48a5a")+R(-50,-26,90,36,9,"#a8714a")+`</g>`+R(-10,70,100,18,5,"#8b5a36"),
+  mag:()=>SK("M26 26 L62 62",INK,11)+C(0,0,37,"#dff1ff"),
+  bag:()=>P("M-46 52 Q-62 -6 -20 -30 L-30 -52 Q0 -42 30 -52 L20 -30 Q62 -6 46 52 Z","#d6b06e")+SK("M-22 -30 Q0 -22 22 -30")+FT("₱",0,14,40),
+  scale:(t)=>P("M-40 72 L40 72 L22 56 L-22 56 Z","#9aa3ad")+SK("M0 56 V-56",INK,5)+`<g transform="rotate(${t||0} 0 -50)">`+SK("M-82 -50 L82 -50",INK,5)+SK("M-82 -50 L-104 2 M-82 -50 L-60 2 M82 -50 L60 2 M82 -50 L104 2",INK,3)+P("M-108 2 Q-82 28 -56 2 Z","#f6c343")+P("M56 2 Q82 28 108 2 Z","#f6c343")+`</g>`+C(0,-60,7,"#f6c343"),
+  heart:()=>P("M0 42 C-62 0 -46 -48 0 -20 C46 -48 62 0 0 42 Z","#e8505b"),
+  scroll:()=>R(-62,-70,124,140,2,"#fbf1d2")+E(0,-72,66,10,"#efdcaa")+E(0,72,66,10,"#efdcaa")+SK("M-40 -40 H40 M-40 -15 H40 M-40 10 H40 M-40 35 H18",INK,3),
+  clip:()=>R(-62,-82,124,164,10,"#c99a62")+R(-50,-66,100,140,2,"#ffffff")+R(-22,-90,44,20,5,"#9aa3ad"),
+  globe:()=>C(0,0,46,"#9fd3f0")+P("M-30 -25 Q-10 -36 0 -20 Q-5 -5 -25 0 Q-40 -10 -30 -25 Z","#7cc37f")+P("M5 10 Q25 0 35 15 Q30 35 12 32 Q0 22 5 10 Z","#7cc37f")+E(0,0,20,46),
+  flags:()=>SK("M-40 60 V-60",INK,5)+P("M-40 -60 L-100 -50 L-100 -10 L-40 -20 Z",RED)+SK("M40 60 V-60",INK,5)+P("M40 -60 L100 -50 L100 -10 L40 -20 Z",BLUE)+SK("M-30 40 Q0 20 30 40",INK,3),
+  factory:()=>P("M-70 50 V-5 L-40 15 V-5 L-10 15 V-5 L20 15 V-50 L44 -50 V50 Z","#d9c3a5")+R(-55,22,16,14,0,"#bfe1f5")+R(-25,22,16,14,0,"#bfe1f5")+C(34,-64,8,"#e5e5e5")+C(46,-80,11,"#e5e5e5"),
+  toll:()=>R(-80,-45,52,95,4,"#f4b942")+R(-72,-35,36,26,2,"#bfe1f5")+R(-24,-8,124,16,4,"#ffffff")+P("M-4 -8 h16 v16 h-16 Z",RED)+P("M28 -8 h16 v16 h-16 Z",RED)+P("M60 -8 h16 v16 h-16 Z",RED),
+  land:()=>P("M-90 30 L-50 -30 L90 -30 L50 30 Z","#a6d98a")+SK("M-70 0 L70 0",INK,3)+P("M-10 -30 L-10 -62 L22 -52 L-10 -42",RED),
+  jail:()=>R(-55,-60,110,120,4,"#d9d9d9")+SK("M-30 -60 V60 M-10 -60 V60 M10 -60 V60 M30 -60 V60",INK,6),
+  bulb:()=>C(0,-15,36,"#ffe066")+R(-16,20,32,24,4,"#9aa3ad")+SK("M0 -72 V-60 M-50 -46 L-41 -38 M50 -46 L41 -38 M-64 -12 H-53 M64 -12 H53",INK,4),
+  doc:()=>R(-50,-65,100,130,4,"#ffffff")+SK("M-32 -40 H32 M-32 -18 H32 M-32 4 H20 M-32 26 H8",INK,3)+C(26,44,13,RED),
+  calendar:()=>R(-50,-45,100,95,6,"#ffffff")+P("M-50 -39 Q-50 -45 -44 -45 H44 Q50 -45 50 -39 V-20 H-50 Z",RED)+SK("M-30 -55 V-36 M30 -55 V-36",INK,4)+SK("M-30 0 H-24 M-6 0 H0 M18 0 H24 M-30 24 H-24 M-6 24 H0",INK,5)+SK("M40 70 L80 70",GREEN,5)+SK("M70 60 L82 70 L70 80",GREEN,5),
+  church:()=>R(-45,-10,90,70,0,"#f3eadb")+P("M-55 -10 L0 -55 L55 -10 Z","#7b8fb5")+SK("M0 -55 V-88 M-11 -77 H11",INK,4)+R(-12,25,24,35,10,"#8a5a3c"),
+  ship:()=>P("M-75 10 L75 10 L52 42 L-52 42 Z","#5b8def")+R(-48,-26,30,36,0,RED)+R(-12,-26,30,36,0,"#f6c343")+R(24,-26,30,36,0,"#86d193")+SK("M-90 52 Q-70 44 -50 52 T-10 52 T30 52 T70 52 T110 52",BLUE,3),
+  cross:()=>SK("M-28 -28 L28 28 M28 -28 L-28 28",RED,9),
+  check:()=>SK("M-26 2 L-6 22 L30 -24",GREEN,9),
+  noentry:()=>C(0,0,44,"#ffe3e0")+SK("M-28 -28 L28 28 M28 -28 L-28 28",RED,8),
+  cloud:()=>P("M-80 20 Q-112 20 -100 -6 Q-116 -42 -75 -42 Q-70 -78 -30 -66 Q-4 -96 32 -72 Q72 -86 82 -50 Q118 -44 106 -10 Q122 26 80 30 Q60 56 20 40 Q-20 62 -46 38 Q-80 50 -80 20 Z","#ffffff")+C(-108,58,10,"#ffffff")+C(-132,82,6,"#ffffff"),
+  chart:()=>SK("M-80 64 V-72 M-80 64 H96",INK,4)+SK("M-80 0 L84 0",BLUE,5)+SK("M-80 44 Q10 30 84 -64",RED,5)+SK("M-80 -56 Q0 30 84 48",GREEN,5),
+  pass:()=>R(-30,-20,60,40,5,"#86d193")+FT("₱",0,0,22,"#1f6b2c"),
+  person:(o)=>{o=o||{};const sk=o.skin||"#f1c7a3";return SK("M-12 60 L-18 112 M12 60 L18 112",INK,6)+P("M-32 62 Q-36 0 -20 -5 L20 -5 Q36 0 32 62 Z",o.shirt||BLUE)+(o.tie?P("M-5 -5 L5 -5 L3 22 L0 28 L-3 22 Z",RED):"")+SK(o.up?"M-26 6 L-50 46 M26 6 L58 -28":"M-26 6 L-50 46 M26 6 L50 46",INK,6)+C(0,-38,30,sk)+(o.cap?P("M-33 -52 Q0 -86 33 -52 Z",o.cap)+SK("M-38 -52 H44",INK,4):P("M-31 -40 Q-30 -76 0 -72 Q30 -76 31 -40 Q20 -60 0 -58 Q-20 -60 -31 -40 Z",o.hair||"#2b1d14"))+`<circle class="f" cx="-10" cy="-38" r="3.6" fill="${INK}"/><circle class="f" cx="10" cy="-38" r="3.6" fill="${INK}"/>`+SK(o.sad?"M-8 -20 Q0 -26 8 -20":"M-9 -24 Q0 -16 9 -24",INK,3)},
+  num:(n,c)=>C(0,0,22,c||YEL)+FT(String(n),0,1,26)
+};
+
+/* ============ ITEM BUILDERS ============ */
+const D=(h,x,y,s,d)=>({h,x,y,s:s||1,k:"d",d:d||1.0});
+function wrap(str,max){const w=String(str).split(" ");const out=[];let line="";w.forEach(word=>{if(line&&(line+" "+word).length>max){out.push(line);line=word}else line=line?line+" "+word:word});if(line)out.push(line);return out}
+function T(str,x,y,o){o=o||{};const sz=o.s||32;const lines=o.w?wrap(str,Math.max(8,Math.floor(o.w/(sz*(o.b?0.5:0.47))))):[str];const lh=sz*1.16;
+  const fam=o.b?"'Lilita One',Impact,sans-serif":"Nunito,'Segoe UI',sans-serif";
+  const h=`<text x="${x}" y="${y}" font-size="${sz}" fill="${o.c||INK}" font-family="${fam}" font-weight="${o.b?400:700}" text-anchor="${o.a==="m"?"middle":"start"}">`+lines.map((l,i)=>`<tspan x="${x}" dy="${i?lh:0}">${esc(l)}</tspan>`).join("")+`</text>`;
+  return {h,x:0,y:0,s:1,k:"t",d:Math.min(2.6,Math.max(.45,.3+String(str).length*.022))}}
+function L(str,x,y,o){o=o||{};const sz=o.s||40;const w=str.length*sz*.5+44;
+  const h=`<rect x="${x-w/2}" y="${y-sz*.95}" width="${w}" height="${sz*1.4}" fill="${o.bg||YEL}" rx="2"/><text x="${x}" y="${y}" font-size="${sz}" fill="${o.c||INK}" font-family="'Lilita One',Impact,sans-serif" font-weight="400" text-anchor="middle">${esc(str)}</text>`;
+  return {h,x:0,y:0,s:1,k:"t",d:Math.min(1.6,.4+str.length*.025)}}
+function A(x1,y1,x2,y2,c,bend){bend=bend||0;const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+  const cx=mx-dy/len*bend,cy=my+dx/len*bend;const tx=x2-cx,ty=y2-cy,tl=Math.hypot(tx,ty)||1,ux=tx/tl,uy=ty/tl;
+  const hl=20,a=0.5;const h1x=x2-hl*(ux*Math.cos(a)-uy*Math.sin(a)),h1y=y2-hl*(uy*Math.cos(a)+ux*Math.sin(a)),h2x=x2-hl*(ux*Math.cos(-a)-uy*Math.sin(-a)),h2y=y2-hl*(uy*Math.cos(-a)+ux*Math.sin(-a));
+  return {h:SK(`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`,c||INK,5)+SK(`M${h1x.toFixed(1)} ${h1y.toFixed(1)} L${x2} ${y2} L${h2x.toFixed(1)} ${h2y.toFixed(1)}`,c||INK,5),x:0,y:0,s:1,k:"d",d:.7}}
+function Tbl(x,y,ws,hh,rh,head,rows,o){o=o||{};const W=ws.reduce((a,b)=>a+b,0),H=hh+rh*rows.length;const fs=o.fs||23;
+  let g=`<rect class="f" x="${x}" y="${y}" width="${W}" height="${hh}" fill="#fff6cf"/>`+`<rect class="s" x="${x}" y="${y}" width="${W}" height="${H}" rx="4"/>`;
+  let cx=x;ws.slice(0,-1).forEach(w=>{cx+=w;g+=`<path class="s" d="M${cx} ${y} V${y+H}"/>`});
+  for(let i=0;i<=rows.length-1;i++){const yy=y+hh+i*rh;g+=`<path class="s" d="M${x} ${yy} H${x+W}"/>`}
+  const items=[{h:g,x:0,y:0,s:1,k:"d",d:1.4}];
+  const cell=(txt,cx,cy,w,sz,c,b)=>{const lines=wrap(txt,Math.floor((w-18)/(sz*(b?.52:.5))));const fam=b?"Bangers,'Lilita One',Impact,sans-serif":"Nunito,'Segoe UI',sans-serif";return `<text x="${cx+10}" y="${cy}" font-size="${sz}" fill="${c||INK}" font-family="${fam}" font-weight="${b?400:700}">`+lines.map((l,i)=>`<tspan x="${cx+10}" dy="${i?sz*1.1:0}">${esc(l)}</tspan>`).join("")+`</text>`};
+  let hx=x;let hg="";head.forEach((t,i)=>{hg+=cell(t,hx,y+hh/2+fs*.4,ws[i],fs+3,(o.hc||[])[i]||INK,true);hx+=ws[i]});
+  items.push({h:hg,x:0,y:0,s:1,k:"t",d:1.1});
+  const rowItems=rows.map((r,ri)=>{let rx=x,rg="";const top=y+hh+ri*rh;r.forEach((t,i)=>{rg+=cell(t,rx,top+fs+10,ws[i],fs,i===0?INK:INK,i===0);rx+=ws[i]});return {h:rg,x:0,y:0,s:1,k:"t",d:Math.min(2.4,.6+r.join(" ").length*.012)}});
+  return {head:items,rows:rowItems}}
+
+/* ============ SCRIPT ============ */
+const PUR="#6a3fb5",ORG="#f08c1a",SKY="#2f6fd6",DISP="'Lilita One',Impact,sans-serif";
+Object.assign(DOO,{
+  building:()=>R(-50,-80,100,160,2,"#bcd0e6")+SK("M-30 -60 h16 M-6 -60 h16 M18 -60 h16 M-30 -35 h16 M-6 -35 h16 M18 -35 h16 M-30 -10 h16 M-6 -10 h16 M18 -10 h16 M-30 15 h16 M-6 15 h16 M18 15 h16","#5b8def",9)+R(-14,45,28,35,2,"#8a5a3c"),
+  gear:()=>[0,45,90,135].map(a=>`<g transform="rotate(${a})">`+R(-11,-58,22,116,3,"#9aa3ad")+`</g>`).join("")+C(0,0,45,"#b8c0c8")+C(0,0,16,"#ffffff"),
+  truck:()=>R(-88,-42,112,72,4,"#5b8def")+P("M24 -22 H58 L84 4 V30 H24 Z","#f6c343")+R(36,-14,20,16,2,"#bfe1f5")+C(-54,36,14,"#555555")+C(56,36,14,"#555555"),
+  tree:()=>R(-11,20,22,62,3,"#9a6b45")+C(0,-20,52,"#7cc37f")+C(-22,-30,8,RED)+C(20,-8,8,RED)+C(4,-48,8,RED)+C(-14,4,8,RED),
+  wrench:()=>`<g transform="rotate(-40)">`+R(-11,-10,22,92,7,"#9aa3ad")+C(0,-34,28,"#9aa3ad")+R(-10,-66,20,30,2,"#ffffff")+`</g>`,
+  gift:()=>R(-50,-18,100,70,3,"#e8665a")+R(-58,-40,116,24,3,RED)+R(-10,-40,20,92,0,YEL)+P("M0 -40 Q-36 -72 -30 -44 Z",YEL)+P("M0 -40 Q36 -72 30 -44 Z",YEL),
+  tag:()=>P("M-62 -30 H28 L64 0 L28 30 H-62 Z","#f6c343")+C(36,0,7,"#ffffff")+FT("₱",-18,1,30),
+  sign:()=>SK("M0 0 V75",INK,7)+R(-80,-60,160,64,5,"#ffffff")+FT("FOR SALE",0,-28,30,RED),
+  hardhat:()=>P("M-58 10 Q-58 -52 0 -52 Q58 -52 58 10 Z","#f6c343")+R(-76,8,152,16,6,"#f4b942")+SK("M0 -52 V8 M-26 -44 L-20 8 M26 -44 L20 8",INK,3),
+  trash:()=>P("M-42 -38 L42 -38 L34 62 L-34 62 Z","#9aa3ad")+R(-52,-54,104,16,4,"#7d868f")+R(-14,-64,28,10,3,"#7d868f")+SK("M-16 -20 V46 M0 -20 V46 M16 -20 V46",INK,3),
+  hourglass:()=>R(-44,-70,88,12,3,"#c48a5a")+R(-44,58,88,12,3,"#c48a5a")+P("M-34 -58 H34 Q34 -20 4 0 Q34 20 34 58 H-34 Q-34 20 -4 0 Q-34 -20 -34 -58 Z","#dff1ff")+P("M-20 46 Q0 28 20 46 V56 H-20 Z","#f6c343"),
+  key:(n)=>R(-6,6,12,62,3,"#f6c343")+R(6,50,14,8,1,"#f6c343")+R(6,36,10,8,1,"#f6c343")+C(0,-12,24,"#f6c343")+C(0,-12,9,"#ffffff")+C(-22,-38,17,"#ffffff")+FT(String(n),-22,-37,20),
+  desk:()=>SK("M-70 14 V70 M70 14 V70",INK,6)+R(-85,0,170,16,3,"#c48a5a")+R(-6,-22,12,22,0,"#9aa3ad")+R(-48,-78,96,58,5,"#bfe1f5")+R(-30,-8,60,8,2,"#d9d9d9"),
+  coins:()=>[0,1,2,3].map(i=>E(-24,30-i*13,30,10,"#f6c343")).join("")+[0,1].map(i=>E(36,30-i*13,30,10,"#f6c343")).join("")+FT("₱",-24,-9,16),
+  calc:()=>R(-46,-64,92,128,10,"#9aa3ad")+R(-34,-52,68,28,4,"#dff1ff")+[0,1,2].map(r=>[0,1,2].map(c=>R(-32+c*24,-12+r*24,16,16,3,(c===2&&r===2)?ORG:"#ffffff")).join("")).join(""),
+  screen:()=>R(-440,-230,880,460,16,"#dfe4ea")+R(-416,-198,832,412,4,"#ffffff")+C(-410,-214,6,RED)+C(-390,-214,6,YEL)+C(-370,-214,6,GREEN),
+  guy:(o)=>{o=o||{};const sk=o.skin||"#f1c7a3",jk=o.jacket||"#3d5a80",pt=o.pants||"#2b3a55",hr=o.hair||"#6b4423";let s="";
+    s+=P("M-26 70 L-30 156 L-8 156 L-3 70 Z",pt)+P("M3 70 L8 156 L30 156 L26 70 Z",pt);
+    s+=P("M-36 156 H-6 V168 H-40 Q-42 158 -36 156 Z","#3a2a20")+P("M6 156 H36 Q42 158 40 168 H6 Z","#3a2a20");
+    s+=P("M-40 -24 Q-60 18 -56 62 L-42 64 Q-42 26 -30 2 Z",jk)+C(-49,70,9,sk);
+    if(!o.up)s+=P("M40 -24 Q60 18 56 62 L42 64 Q42 26 30 2 Z",jk)+C(49,70,9,sk);
+    s+=P("M-44 -30 Q-46 22 -38 76 L38 76 Q46 22 44 -30 Q28 -44 0 -44 Q-28 -44 -44 -30 Z",jk)+P("M-15 -43 L0 -8 L15 -43 Z","#ffffff");
+    if(o.tie!==false)s+=P("M-5 -38 L5 -38 L8 16 L0 26 L-8 16 Z",o.tieC||RED);
+    if(o.up)s+=P("M40 -26 Q74 -48 84 -86 L70 -92 Q62 -62 32 -2 Z",jk)+(o.hold?"":SK("M80 -104 V-124",INK,5))+C(78,-98,10,sk);
+    if(o.long)s+=P("M-34 -96 Q-40 -56 -38 -48 L38 -48 Q40 -56 34 -96 Z",hr);
+    s+=R(-9,-58,18,18,3,sk)+C(-29,-88,7,sk)+C(29,-88,7,sk)+E(0,-90,29,34,sk);
+    s+=P("M-30 -98 Q-34 -132 0 -128 Q34 -132 30 -98 Q24 -116 4 -112 Q-18 -118 -30 -98 Z",hr);
+    s+=`<circle class="f" cx="-10" cy="-92" r="3.6" fill="${INK}"/><circle class="f" cx="10" cy="-92" r="3.6" fill="${INK}"/>`;
+    s+=SK("M-17 -101 Q-11 -106 -5 -104 M5 -104 Q11 -106 17 -101",INK,3)+SK("M1 -90 Q6 -82 0 -79",INK,3)+(o.wow?C(0,-69,5,"#8a2b2b"):SK("M-9 -72 Q0 -64 9 -72",INK,3));
+    return s}
+});
+
+/* --- style helpers matching the reference videos --- */
+function H(txt,o){o=o||{};const y=o.y||72,sz=o.s||50;const pre=o.pre?`<tspan fill="${RED}">${esc(o.pre)} </tspan>`:"";
+  const h=`<text x="640" y="${y}" font-size="${sz}" fill="${INK}" font-family="${DISP}" text-anchor="middle">${pre}${esc(txt)}</text>`;
+  return [{h,x:0,y:0,s:1,k:"t",d:Math.min(1.6,.4+txt.length*.025)},D(SK(`M30 ${y+24} H1250`,INK,4),0,0,1,.5)]}
+function KB(n,txt,x,y){const sz=38,w=txt.length*sz*.5+60;
+  const h=`<rect x="${x-w/2}" y="${y-sz*.95}" width="${w}" height="${sz*1.45}" fill="${INK}" rx="2"/><text x="${x}" y="${y}" font-size="${sz}" fill="#ffffff" font-family="${DISP}" text-anchor="middle">${esc(txt)}</text>`;
+  return [{h,x:0,y:0,s:1,k:"t",d:1},D(DOO.key(n),x-w/2-8,y-4,.85,.6)]}
+const VL=(x,y1,y2)=>D(SK(`M${x} ${y1} V${y2}`,INK,5),0,0,1,.5);
+const HL=(x1,y,x2)=>D(SK(`M${x1} ${y} H${x2}`,INK,5),0,0,1,.5);
+function VLd(x,y1,y2){let d="";for(let y=y1;y<y2;y+=34)d+=`M${x} ${y} V${Math.min(y+20,y2)} `;return D(SK(d,INK,6),0,0,1,.6)}
+const BR=(d,c,w)=>`<path class="s" d="${d}" style="stroke:${c};stroke-opacity:.55;stroke-width:${w};stroke-linecap:round"/>`;
+function BX(cx,cy,w,h){const t=Math.max(18,w*.16);return D(BR(`M${cx-w/2} ${cy-h/2} Q${cx-w*.05} ${cy-h*.08} ${cx+w/2} ${cy+h/2}`,RED,t)+BR(`M${cx+w/2} ${cy-h/2} Q${cx+w*.08} ${cy+h*.02} ${cx-w/2} ${cy+h/2}`,RED,t),0,0,1,.7)}
+function BCK(cx,cy,s){s=s||1;return D(BR(`M${cx-60*s} ${cy} Q${cx-30*s} ${cy+30*s} ${cx-12*s} ${cy+48*s} Q${cx+30*s} ${cy-20*s} ${cx+90*s} ${cy-70*s}`,GREEN,26*s),0,0,1,.6)}
+function CIR(cx,cy,rx,ry,c){let d="";for(let i=0;i<=46;i++){const a=-2.5+i*(2*Math.PI*1.08)/46,k=1+.035*Math.sin(i*.6);d+=(i?"L":"M")+(cx+rx*k*Math.cos(a)).toFixed(1)+" "+(cy+ry*k*Math.sin(a)).toFixed(1)+" "}return D(SK(d,c||RED,5),0,0,1,.6)}
+function BA(x,y1,y2,c){const w=18;return D(P(`M${x-w} ${y1} H${x+w} V${y2-28} H${x+w+18} L${x} ${y2} L${x-w-18} ${y2-28} H${x-w} Z`,c||"#4a90d9"),0,0,1,.5)}
+function tile(cx,top,label,doo){return [D(R(cx-135,top,270,220,6),0,0,1,.5),doo,T(label,cx,top+(label.length>19?170:194),{s:26,b:1,a:"m",w:250})]}
+function quad(n,title,doo,text,qx,qy){return [T(n+". "+title,qx+24,qy+52,{s:32,b:1}),doo,T(text,qx+200,qy+112,{s:25,w:390})]}
+
+const row=(i,y0,step)=>y0+i*step;
+const listItem=(n,text,x,y,o)=>[D(DOO.num(n,(o&&o.c)||YEL),x,y-10,.8,.5),T(text,x+34,y,{s:(o&&o.s)||28,w:(o&&o.w)||880})];
+const CAP=[["Employee benefits from the acquisition","Opening a new facility"],["Site preparation","New product or service (advertising, promotion)"],["Initial delivery and handling","New location or customer class (staff training)"],["Installation and assembly","Administration and other general overhead"],["Professional fees","Asset idle or operated below full capacity"],["Testing if the asset functions properly","Initial operating losses; relocation or reorganization"]];
+const capRow=i=>{const y=185+i*62;return [D(DOO.check(),78,y-9,.45,.3),T(CAP[i][0],112,y,{s:23,w:500}),D(DOO.cross(),688,y-9,.38,.3),T(CAP[i][1],718,y,{s:23,w:530})]};
+
+/* ===== Conceptual Framework series: extra doodles + reference-style helpers ===== */
+const TEAL="#1a9e94",IND="#4b4fb8",DRED="#b03a2e";
+Object.assign(DOO,{
+  thumb:()=>P("M-20 -10 L-6 -58 Q4 -74 16 -62 Q20 -50 14 -10 H46 Q62 -8 58 8 Q66 14 58 26 Q64 34 54 44 Q58 56 44 60 H-20 Z","#f1c7a3")+R(-50,-14,30,78,6,"#5b8def"),
+  bell:()=>P("M-40 30 Q-34 -40 0 -44 Q34 -40 40 30 L48 40 H-48 Z","#f6c343")+C(0,48,9,"#c48a5a")+C(0,-48,6,"#f6c343"),
+  book:()=>P("M-60 -45 Q-30 -55 0 -42 V48 Q-30 36 -60 46 Z","#5b8def")+P("M60 -45 Q30 -55 0 -42 V48 Q30 36 60 46 Z","#7aa7f2")+SK("M-48 -25 Q-28 -32 -10 -24 M-48 -5 Q-28 -12 -10 -4 M10 -24 Q28 -32 48 -25 M10 -4 Q28 -12 48 -5",INK,3),
+  cert:()=>R(-60,-42,120,84,4,"#fbf1d2")+SK("M-42 -20 H42 M-42 0 H30 M-42 18 H10",INK,3)+P("M30 30 L22 66 L36 56 L48 66 L42 30 Z",RED)+C(36,28,16,"#f6c343"),
+  target:()=>C(0,0,52,"#ffffff")+C(0,0,38,RED)+C(0,0,24,"#ffffff")+C(0,0,10,RED)+SK("M8 -8 L56 -56",INK,5)+P("M56 -56 L70 -60 L60 -46 Z",INK),
+  mega:()=>P("M-50 -14 L20 -46 V46 L-50 14 Z","#e8665a")+R(-66,-16,18,32,4,"#9aa3ad")+SK("M34 -24 Q48 0 34 24 M46 -36 Q66 0 46 36",INK,4),
+  clock:()=>C(0,0,48,"#ffffff")+SK("M0 0 V-30 M0 0 L22 12",INK,5)+C(0,0,5,INK)+R(-12,-62,24,10,3,RED),
+  group:()=>[[-62,"#5b8def","#2b1d14"],[0,"#e8665a","#6b4423"],[62,"#3fa66b","#f2b84b"]].map(a=>`<g transform="translate(${a[0]} 0) scale(.55)">`+DOO.person({shirt:a[1],hair:a[2]})+`</g>`).join(""),
+  flame:()=>P("M0 -44 Q32 -10 20 22 Q10 36 0 32 Q-12 36 -22 22 Q-32 -6 0 -44 Z","#f08c1a")+P("M0 -10 Q12 6 6 20 Q0 26 -6 20 Q-12 6 0 -10 Z","#ffd43b"),
+  crystal:()=>C(0,0,50,"#bfe1f5")+R(-42,44,84,18,4,"#c48a5a")+SK("M-28 14 L-8 -8 L8 2 L28 -22",RED,5),
+  loop:()=>SK("M-40 -10 A45 45 0 1 1 -10 40",GREEN,8)+P("M-24 30 L-6 50 L-28 54 Z",GREEN),
+  ruler:()=>R(-90,-16,180,32,4,"#f6c343")+SK("M-70 -16 V0 M-50 -16 V-8 M-30 -16 V0 M-10 -16 V-8 M10 -16 V0 M30 -16 V-8 M50 -16 V0 M70 -16 V-8",INK,3),
+  frame:()=>R(-95,-115,190,230,6,"#c48a5a")+R(-82,-102,164,204,2,"#eef4fb"),
+  base:()=>R(-95,0,190,26,3,"#c9a37a")
+});
+/* solid coloured banner with white text */
+const BAN=(t,x,y,bg,s)=>L(t,x,y,{s:s||32,bg:bg,c:"#ffffff"});
+/* card with a coloured header bar */
+function CARD(x,y,w,h,title,bg,s){s=s||26;return D(`<rect class="f" x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#ffffff"/><rect class="f" x="${x}" y="${y}" width="${w}" height="52" rx="12" fill="${bg}"/><rect class="f" x="${x}" y="${y+30}" width="${w}" height="22" fill="${bg}"/><rect class="s" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>`+`<text class="f" x="${x+w/2}" y="${y+27}" font-size="${Math.round(s*1.15)}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="${CMX}" font-style="italic" letter-spacing="1">${esc(title.toUpperCase())}</text>`,0,0,1,.8)}
+/* doodle inside a coloured ring */
+const CP=(doo,x,y,r,c,sc)=>D(`<circle class="f" cx="0" cy="0" r="${r}" fill="#ffffff"/><circle class="s" cx="0" cy="0" r="${r}" style="stroke:${c||GREEN};stroke-width:6"/><g transform="scale(${sc||1})">${doo}</g>`,x,y,1,.8);
+/* scene 1: monitor frame + presenter */
+function intro(n1,n2,n3,title,sub,icons){return {t:"Introduction",b:[
+  [n1,[D(DOO.screen(),700,300,1,1),D(DOO.guy({up:1,hold:1,jacket:"#3d7ea6",tie:false,wow:1}),130,400,.9,1),T("?",570,215,{s:90,b:1,c:RED,a:"m"}),T("?",700,190,{s:110,b:1,c:SKY,a:"m"}),T("?",830,215,{s:90,b:1,c:ORG,a:"m"})]],
+  [n2,[T(title,700,330,{s:title.length>28?46:56,b:1,a:"m"}),T(sub,700,382,{s:28,c:SKY,a:"m"})]],
+  [n3,icons.map((d,i)=>D(d[0],700-(icons.length-1)*70+i*140,462,d[1],.5))]]}}
+/* last scene: recap + thanks */
+function recap(items){const b=[["So, there you have it. Let's do a quick recap.",[D(DOO.screen(),700,300,1,1),D(DOO.guy({up:1,jacket:"#3d7ea6"}),130,400,.9,1),T("Quick recap",700,170,{s:52,b:1,c:RED,a:"m"})]]];
+  items.forEach((it,i)=>{const y=250+i*80;b.push([it[0],[D(DOO.check(),370,y-12,.55,.4),T(it[1],405,y,{s:27,b:1,w:700})]])});
+  b.push(["Thanks for watching, and good luck on your exam!",[T("Thanks for watching!",660,492,{s:44,b:1,c:RED,a:"m"}),D(DOO.thumb(),950,478,.5)]]);
+  return {t:"Quick recap",b}}
+/* ===== LATEST reference look (Tax Write-Offs / IFRS for SMEs style) ===== */
+const CMX="Bangers,'Lilita One',Impact,sans-serif";
+/* bold text -> italic uppercase comic lettering */
+function T(str,x,y,o){o=o||{};const b=!!o.b;let sz=o.s||32;if(b)sz=Math.round(sz*1.06);const s=b?String(str).toUpperCase():String(str);
+  const lines=o.w?wrap(s,Math.max(8,Math.floor(o.w/(sz*(b?0.5:0.47))))):[s];const lh=sz*(b?1.1:1.16);
+  const fam=b?CMX:"Nunito,'Segoe UI',sans-serif";
+  const h=`<text x="${x}" y="${y}" font-size="${sz}" fill="${o.c||INK}" font-family="${fam}" font-weight="${b?400:700}"${b?' font-style="italic" letter-spacing="1"':''} text-anchor="${o.a==="m"?"middle":"start"}">`+lines.map((l,i)=>`<tspan x="${x}" dy="${i?lh:0}">${esc(l)}</tspan>`).join("")+`</text>`;
+  return {h,x:0,y:0,s:1,k:"t",d:Math.min(2.6,Math.max(.45,.3+String(str).length*.022))}}
+/* label boxes in comic caps */
+function L(str,x,y,o){o=o||{};const sz=Math.round((o.s||40)*1.05);const s=String(str).toUpperCase();const w=s.length*sz*.46+40;
+  const h=`<rect x="${x-w/2}" y="${y-sz*.92}" width="${w}" height="${sz*1.34}" fill="${o.bg||YEL}" rx="3"/><text x="${x}" y="${y}" font-size="${sz}" fill="${o.c||INK}" font-family="${CMX}" font-style="italic" letter-spacing="1" text-anchor="middle">${esc(s)}</text>`;
+  return {h,x:0,y:0,s:1,k:"t",d:Math.min(1.6,.4+str.length*.025)}}
+/* header pinned top-left: green circled number + black italic comic caps (+ red ?) + orange brush underline */
+let _hn=0;
+function H(txt,o){o=o||{};_hn++;const q=/\?$/.test(txt);const t=txt.replace(/\?$/,"").toUpperCase();
+  const sz=Math.min(58,Math.floor(1080/((t.length+(q?1:0))*.47)));const x0=108,y=o.y||84,cy=y-sz*.36;
+  const h=`<circle cx="62" cy="${cy}" r="27" fill="${GREEN}" stroke="${INK}" stroke-width="3"/><text x="62" y="${cy}" font-size="32" fill="#ffffff" font-family="${CMX}" text-anchor="middle" dominant-baseline="central">${_hn}</text>`+
+    `<text x="${x0}" y="${y}" font-size="${sz}" fill="${INK}" font-family="${CMX}" font-style="italic" letter-spacing="1.5">${esc(t)}${q?`<tspan fill="${RED}"> ?</tspan>`:""}</text>`;
+  const wEnd=x0+Math.min(1120,(t.length+(q?2:0))*sz*.47);
+  return [{h,x:0,y:0,s:1,k:"t",d:Math.min(1.6,.4+txt.length*.025)},D(BR(`M${x0} ${y+15} Q${(x0+wEnd)/2} ${y+9} ${wEnd} ${y+17}`,ORG,9),0,0,1,.5)]}
+const ctext=(t,x,y,sz,c,maxc)=>{const ls=wrap(String(t).toUpperCase(),maxc||12);return ls.map((l,i)=>`<text class="f" x="${x}" y="${y+(i-(ls.length-1)/2)*sz*1.05}" font-size="${sz}" fill="${c||"#ffffff"}" font-family="${CMX}" letter-spacing="1" text-anchor="middle" dominant-baseline="central">${esc(l)}</text>`).join("")};
+/* blue scalloped seal badge with ribbon tails */
+function SEAL(txt,x,y,c,r){c=c||SKY;r=r||72;let d="";const n=18;for(let i=0;i<n*2;i++){const a=i*Math.PI/n,rr=i%2?r*.87:r;d+=(i?"L":"M")+(Math.cos(a)*rr).toFixed(1)+" "+(Math.sin(a)*rr).toFixed(1)+" "}d+="Z";
+  const tail=sg=>P(`M${sg*r*.2} ${r*.55} L${sg*r*.62} ${r*1.5} L${sg*r*.36} ${r*1.32} L${sg*r*.2} ${r*1.58} L${sg*r*-.1} ${r*.75} Z`,RED);
+  return D(tail(-1)+tail(1)+P(d,c)+`<circle class="f" cx="0" cy="0" r="${r*.7}" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="7 5"/>`+ctext(txt,0,0,r*.27,"#ffffff",11),x,y,1,.9)}
+/* round badge (amounts, short labels) */
+const BADGE=(txt,x,y,r,c,tc)=>D(`<circle class="f" cx="0" cy="0" r="${r}" fill="${c||GREEN}"/><circle class="s" cx="0" cy="0" r="${r}" style="stroke-width:4"/>`+ctext(txt,0,0,r*.36,tc||"#ffffff",9),x,y,1,.7);
+/* purple component bubble on a stem */
+const BUB=(txt,x,y,r,fx,fy,c)=>D(SK(`M${fx} ${fy} L${x} ${y}`,INK,4)+`<circle class="f" cx="${x}" cy="${y}" r="${r}" fill="${c||IND}"/><circle class="s" cx="${x}" cy="${y}" r="${r}" style="stroke-width:4"/>`+ctext(txt,x,y,Math.max(17,r*.3),"#ffffff",10),0,0,1,.7);
+/* curly brace pointing down */
+const BRACE=(x1,x2,y,c)=>{const m=(x1+x2)/2;return D(SK(`M${x1} ${y} Q${x1} ${y+18} ${x1+22} ${y+18} H${m-22} Q${m} ${y+18} ${m} ${y+38} Q${m} ${y+18} ${m+22} ${y+18} H${x2-22} Q${x2} ${y+18} ${x2} ${y}`,c||INK,5),0,0,1,.6)};
+/* speech bubble */
+function SAY(txt,x,y,w,h,tx,ty){const tl=Math.max(x-w/2+20,Math.min(tx-14,x+w/2-50));return D(P(`M${x-w/2} ${y-h/2} H${x+w/2} V${y+h/2} H${tl+30} L${tx} ${ty} L${tl} ${y+h/2} H${x-w/2} Z`,"#ffffff")+ctext(txt,x,y,Math.min(30,h*.42),INK,Math.floor(w/15)),0,0,1,.7)}
+/* thought cloud with trailing dots */
+function cloudPath(cx,cy,rx,ry,n){let d="";for(let i=0;i<n;i++){const a=i/n*2*Math.PI,a2=(i+1)/n*2*Math.PI;const x1=cx+rx*Math.cos(a),y1=cy+ry*Math.sin(a),x2=cx+rx*Math.cos(a2),y2=cy+ry*Math.sin(a2);if(!i)d+=`M${x1.toFixed(1)} ${y1.toFixed(1)} `;const r=Math.hypot(x2-x1,y2-y1)*.6;d+=`A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} `}return d+"Z"}
+const THINK=(cx,cy,rx,ry,fx,fy)=>D(`<circle class="f" cx="${fx}" cy="${fy}" r="8" fill="#ffffff"/><circle class="s" cx="${fx}" cy="${fy}" r="8"/><circle class="f" cx="${fx+(cx-fx)*.18}" cy="${fy+(cy-fy)*.22}" r="13" fill="#ffffff"/><circle class="s" cx="${fx+(cx-fx)*.18}" cy="${fy+(cy-fy)*.22}" r="13"/>`+P(cloudPath(cx,cy,rx,ry,13),"#ffffff"),0,0,1,.9);
+/* green check / red cross statement row */
+function CK(ok,txt,x,y,o){o=o||{};const m=ok?SK(`M${x-14} ${y-12} L${x-2} ${y} L${x+20} ${y-30}`,GREEN,7):SK(`M${x-12} ${y-28} L${x+14} ${y-2} M${x+14} ${y-28} L${x-12} ${y-2}`,RED,7);return [D(m,0,0,1,.4),T(txt,x+38,y,{s:o.s||28,b:1,c:o.c||INK,w:o.w||1000})]}
+/* icon = amount row bar */
+const EQB=(x,y,w)=>D(`<rect class="f" x="${x}" y="${y-14}" width="${w||70}" height="10" rx="3" fill="${SKY}"/><rect class="f" x="${x}" y="${y+4}" width="${w||70}" height="10" rx="3" fill="${SKY}"/>`,0,0,1,.3);
+/* scene-change effects: faint ghost of the previous drawing + camera push-in */
+function ghostIt(){const g=document.getElementById('ghost'),c=document.getElementById('content');if(!g||!c||!c.innerHTML)return;g.innerHTML=c.innerHTML;g.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  g.style.transition='none';g.style.opacity='.13';void g.getBoundingClientRect();g.style.transition='opacity 3s ease';g.style.opacity='0'}
+function camIn(){const c=document.getElementById('content');if(!c||!c.animate)return;c.style.transformBox='view-box';c.style.transformOrigin='640px 330px';
+  try{c.animate([{transform:'scale(1.08) translate(0px,6px)'},{transform:'scale(1) translate(0,0)'}],{duration:1600,easing:'cubic-bezier(.2,.7,.3,1)'})}catch(e){}}
+/* opening: puzzled presenter reading a red book, thought cloud with the topic */
+function intro(n1,n2,n3,title,sub,icons){const t=title.toUpperCase();const sz=Math.min(64,Math.floor(760/(t.length*.47)));
+  const book=P("M-62 22 L0 34 L62 22 L62 84 L0 96 L-62 84 Z",RED)+SK("M0 34 V96",INK,3)+SK("M-50 42 L-12 48 M-50 58 L-12 64 M12 48 L50 42 M12 64 L50 58","#ffffff",2.5);
+  return {t:"Introduction",b:[
+  [n1,[D(DOO.guy({jacket:"#3d7ea6",tie:false,wow:1}),200,420,1,1),D(book,200,420,1,.6),THINK(640,205,270,112,262,282),T("?",640,240,{s:110,b:1,c:RED,a:"m"})]],
+  [n2,[T(t,800,425,{s:sz,b:1,a:"m"}),D(BR(`M${800-t.length*sz*.25} 445 Q800 437 ${800+t.length*sz*.25} 447`,ORG,10),0,0,1,.5),T(sub,800,490,{s:30,c:SKY,a:"m"})]],
+  [n3,[D(icons[0][0],470,205,icons[0][1],.5),D(icons[1][0],810,205,icons[1][1],.5),...icons.slice(2).map((d,i)=>D(d[0],640+i*160,560,d[1]*.85,.5))]]]}}
+/* last scene: recap on a monitor with red bullets */
+function recap(items){const b=[["So, there you have it. Let's do a quick recap.",[D(DOO.screen(),700,300,1,1),D(DOO.guy({up:1,jacket:"#3d7ea6"}),130,400,.9,1),T("Quick recap",700,175,{s:52,b:1,c:RED,a:"m"})]]];
+  items.forEach((it,i)=>{const y=255+i*72;b.push([it[0],[D(`<circle class="f" cx="378" cy="${y-11}" r="11" fill="${RED}"/>`,0,0,1,.3),T(it[1],405,y,{s:25,b:1,w:720})]])});
+  b.push(["If you found this helpful, give it a thumbs up. Thanks for watching, and good luck on your exam!",[T("Thanks for watching!",660,495,{s:44,b:1,c:RED,a:"m"}),D(DOO.thumb(),950,478,.5)]]);
+  return {t:"Quick recap",b}}
+/* chapter tile for lists of areas */
+function chip(n,x,y,label,doo,sc){return [D(R(x,y,280,210,10,"#ffffff"),0,0,1,.5),D(DOO.num(n),x+32,y+32,.8,.3),D(doo,x+140,y+88,sc,.6),T(label,x+140,y+165,{s:21,b:1,a:"m",w:250})]}
+
+const tSit=Tbl(130,165,[420,300,300],52,78,["Decedent","Property within","Property outside"],[
+  ["Resident citizen","Yes","Yes"],
+  ["Nonresident citizen","Yes","Yes"],
+  ["Resident alien","Yes","Yes"],
+  ["Nonresident alien (NRA)","Yes","No"]],{hc:[INK,GREEN,RED],fs:26});
+const tLoc=Tbl(110,112,[520,540],54,84,["Property","Situs"],[
+  ["Real property","Location of the property"],
+  ["Tangible personal property","Location of the property"],
+  ["Shares, franchise, copyright, etc.","Place exercised or registered"],
+  ["Receivables","Residence of the debtor"],
+  ["Bank deposit","Location of the bank (the debtor)"]],{hc:[INK,SKY],fs:26});
+function ctile(n,x,y,label,desc,doo,sc){return [D(R(x,y,280,215,10,"#ffffff"),0,0,1,.5),D(DOO.num(n),x+32,y+32,.8,.3),D(doo,x+140,y+72,sc,.6),T(label,x+140,y+142,{s:22,b:1,a:"m",w:250}),T(desc,x+140,y+172,{s:17,a:"m",w:250})]}
+const SCENES=[
+ intro("Hey everyone, welcome back! When someone passes away, what exactly gets taxed?",
+   "Today we're breaking down the gross estate: what goes into it, where property is located, and how it's valued.",
+   "We'll cover the characteristics of estate tax, situs, the reciprocity rule and valuation. Let's dive right in.",
+   "Gross Estate","Estate Tax · Business Taxation",[[DOO.house(),.75],[DOO.coins(),.75],[DOO.globe(),.7],[DOO.scroll(),.55],[DOO.scale(0),.4]]),
+ {t:"Characteristics of estate tax",b:[
+  ["First, let's get to know the estate tax itself. It has five characteristics. One: it's a national tax, imposed by the national government.",[...H("Characteristics of Estate Tax"),...ctile(1,50,120,"National tax","Imposed by the national government",DOO.capitol(),.42)]],
+  ["Two: it's a proportional tax. The rate doesn't change, regardless of the size of the tax base.",[...ctile(2,500,120,"Proportional tax","Same rate, any tax base",DOO.scale(0),.42)]],
+  ["Three: it's an ad valorem tax. The monetary value of the property is the tax base.",[...ctile(3,950,120,"Ad valorem tax","Monetary value is the tax base",DOO.coins(),.65)]],
+  ["Four: it's an excise tax, imposed on the privilege of transferring property by succession.",[...ctile(4,275,365,"Excise tax","On the privilege to transfer by succession",DOO.gift(),.6)]],
+  ["And five: it's a direct tax. The burden can't be shifted to someone else.",[...ctile(5,725,365,"Direct tax","No tax shifting",DOO.person({shirt:"#3d7ea6"}),.45)]]]},
+ {t:"What is the gross estate?",b:[
+  ["So, what is the gross estate? It's the value of all the decedent's properties, rights and obligations,",[...H("What Is the Gross Estate?"),T("The VALUE of all",330,175,{s:34,b:1,a:"m"}),D(DOO.house(),330,300,.9),D(SK("M330 360 V395",INK,4),0,0,1,.3),BUB("Properties",140,470,70,330,395),BUB("Rights",330,500,70,330,395),BUB("Obligations",520,470,70,330,395)]],
+  ["measured at the time of death.",[A(640,330,780,330,INK,0),SEAL("At the time of death",960,330,RED,110)]]]},
+ {t:"Situs: where is the property?",b:[
+  ["Next, situs, meaning where the property is located. The general rule: the gross estate includes the decedent's properties wherever situated, worldwide.",[...H("Situs: Where Is the Property?"),VL(640,115,600),BAN("General rule",320,170,GREEN,32),D(DOO.globe(),320,320,1.5),T("Properties wherever situated",320,470,{s:30,b:1,a:"m"}),L("Worldwide",320,535,{s:30,bg:YEL,c:RED})]],
+  ["The exception: a nonresident alien. Only property situated in the Philippines is included.",[BAN("Exception",960,170,RED,32),T("Nonresident alien (NRA)",960,250,{s:32,b:1,c:RED,a:"m"}),D(DOO.house(),960,365,.9),T("Only property situated in the Philippines",960,470,{s:28,b:1,a:"m",w:520})]]]},
+ {t:"Who includes what?",b:[
+  ["Let's put it in a table. What goes into the gross estate depends on who the decedent was.",[...H("Who Includes What?"),...tSit.head]],
+  ["A resident citizen, a nonresident citizen and a resident alien all include property within and outside the Philippines.",[tSit.rows[0],tSit.rows[1],tSit.rows[2]]],
+  ["But a nonresident alien includes only property within the Philippines. Property outside is excluded.",[tSit.rows[3],CIR(885,482,50,30,RED)]]]},
+ {t:"Gross estate of an NRA",b:[
+  ["So what's in the gross estate of a nonresident alien? Three things. One: real property situated in the Philippines.",[...H("Gross Estate of a Nonresident Alien"),CP(DOO.land(),213,290,90,GREEN,.6),T("1. Real property",213,430,{s:30,b:1,c:GREEN,a:"m"}),T("situated in the Philippines",213,470,{s:24,a:"m"})]],
+  ["Two: personal property situated in the Philippines.",[CP(DOO.truck(),640,290,90,SKY,.55),T("2. Personal property",640,430,{s:30,b:1,c:SKY,a:"m"}),T("situated in the Philippines",640,470,{s:24,a:"m"})]],
+  ["Three: intangible personal property with situs in the Philippines,",[CP(DOO.cert(),1067,290,90,ORG,.6),T("3. Intangibles (IPP)",1067,430,{s:30,b:1,c:ORG,a:"m"}),T("with situs in the Philippines",1067,470,{s:24,a:"m"})]],
+  ["unless it's excluded under the reciprocity rule. Let's look at that next.",[L("Unless excluded under the reciprocity rule",640,565,{s:26,bg:YEL,c:RED})]]]},
+ {t:"The reciprocity rule",b:[
+  ["The reciprocity rule. There's no estate tax on the intangible personal property of a nonresident alien",[...H("The Reciprocity Rule"),T("NO estate tax on intangible personal property (IPP)",640,170,{s:34,b:1,c:GREEN,a:"m"}),D(DOO.cert(),640,265,.8),BX(640,265,150,110)]],
+  ["when the foreign country where the decedent was a citizen and resident",[D(DOO.globe(),260,440,1.1),T("when the decedent's foreign country (citizen and resident)",260,545,{s:24,b:1,a:"m",w:420})]],
+  ["did not impose a transfer tax on the intangible personal property of Filipino citizens not residing in that country.",[A(400,440,760,440,INK,0),T("did NOT tax",580,410,{s:24,b:1,c:RED,a:"m"}),D(DOO.group(),960,430,1),T("IPP of Filipinos not residing there",960,545,{s:24,b:1,a:"m",w:420})]],
+  ["In short: you don't tax ours, we don't tax yours.",[SAY("You don't tax ours, we don't tax yours!",1010,250,380,72,960,362)]]]},
+ {t:"Reciprocity: two illustrations",b:[
+  ["Let's see two illustrations. First, in the Philippines: the decedent is a nonresident alien who is an American citizen. If the USA does not tax the intangibles of Filipinos not living there, the Philippines won't tax this decedent's intangibles either.",[...H("Reciprocity: Two Illustrations"),VL(640,115,600),BAN("In the Philippines",320,175,GREEN,32),D(DOO.guy({jacket:"#3d5a80"}),200,360,.65),T("NRA decedent",420,320,{s:28,b:1}),T("American citizen",420,360,{s:26,c:SKY,b:1}),T("Philippines exempts the IPP if the USA does the same for Filipinos",320,520,{s:24,b:1,a:"m",w:540})]],
+  ["Second, in the USA: the decedent is a Filipino citizen who is a nonresident alien there. The same give-and-take applies the other way around.",[BAN("In the USA",960,175,ORG,32),D(DOO.guy({jacket:"#a0522d"}),840,360,.65),T("NRA decedent",1060,320,{s:28,b:1}),T("Filipino citizen",1060,360,{s:26,c:ORG,b:1}),T("The same give-and-take applies the other way around",960,520,{s:24,b:1,a:"m",w:540})]]]},
+ {t:"IPP situated in the Philippines",b:[
+  ["So which intangible personal property is situated in the Philippines? There are four.",[...H("Intangibles Situated in the Philippines"),VL(640,115,600),HL(30,355,1250)]],
+  ["One: a franchise exercised in the Philippines, like franchise licenses.",[...quad(1,"Franchise",D(DOO.cert(),125,268,.6),"Exercised in the Philippines (e.g. franchise licenses)",30,110)]],
+  ["Two: shares, obligations or bonds issued by a domestic corporation, a sociedad anónima organized in the Philippines.",[...quad(2,"Domestic corporation",D(DOO.building(),735,268,.5),"Shares, obligations or bonds of a corporation organized in the Philippines",640,110)]],
+  ["Three: shares, obligations or bonds issued by a foreign corporation with business situs here, meaning 85 percent of its business is located in the Philippines.",[...quad(3,"Foreign corporation",D(DOO.globe(),125,505,.8),"With business situs here: 85% of its business is in the Philippines",30,355)]],
+  ["And four: interests in a partnership, business or other industry organized or established in the Philippines.",[...quad(4,"Partnership or business",D(DOO.group(),735,505,.6),"Must be organized or established in the Philippines",640,355)]]]},
+ {t:"Situs of properties",b:[
+  ["Here's a handy guide to the situs of each kind of property.",[...H("Situs of Properties"),...tLoc.head]],
+  ["Real property and tangible personal property are situated where the property is located.",[tLoc.rows[0],tLoc.rows[1]]],
+  ["Shares, franchises, copyrights and the like are situated where they're exercised or registered.",[tLoc.rows[2]]],
+  ["Receivables follow the residence of the debtor. And a bank deposit follows the location of the bank, because the bank is the debtor.",[tLoc.rows[3],tLoc.rows[4]]]]},
+ {t:"Valuation: real property",b:[
+  ["Finally, valuation. The gross estate follows the fair value rule. For real property, we use whichever is higher:",[...H("Valuation: The Fair Value Rule"),D(DOO.house(),180,240,1),T("Real property: whichever is HIGHER",320,215,{s:34,b:1,c:RED})]],
+  ["the fair value set by the Commissioner, which is the zonal value, or the fair value set by the provincial and city assessors, which is the assessed value.",[CARD(60,320,540,170,"Zonal value",SKY,28),T("Fair value set by the Commissioner",330,430,{s:24,a:"m",w:480}),T("VS",640,410,{s:44,b:1,c:RED,a:"m"}),CARD(680,320,540,170,"Assessed value",ORG,28),T("Fair value set by provincial and city assessors",950,430,{s:24,a:"m",w:480})]],
+  ["For example, if the zonal value is three million pesos and the assessed value is two and a half million, we use three million.",[T("Zonal P3,000,000 vs. Assessed P2,500,000 → use P3,000,000",640,560,{s:28,b:1,c:GREEN,a:"m"})]]]},
+ {t:"Valuation: personal property and shares",b:[
+  ["Personal property is valued at fair value.",[...H("Valuation: Personal Property and Shares"),D(DOO.truck(),150,190,.6),T("Personal property → Fair value",260,200,{s:30,b:1})]],
+  ["For unlisted shares, common shares are valued at book value, and preferred shares at par value.",[HL(30,260,1250),VL(640,260,600),BAN("Unlisted shares",320,310,IND,30),...CK(true,"Common shares → Book value",80,400,{s:28,w:540}),...CK(true,"Preferred shares → Par value",80,480,{s:28,w:540})]],
+  ["For listed shares, we take the mean, or average, between the highest and lowest price quotation on the date of death, or the nearest date if there's no trading that day.",[BAN("Listed shares",960,310,GREEN,30),T("Mean of the HIGHEST and LOWEST quotation",960,385,{s:24,b:1,a:"m"}),T("on the date of death (or the nearest date)",960,435,{s:22,a:"m"})]],
+  ["For example, if the high was one hundred twenty pesos and the low was one hundred, each share is valued at one hundred ten pesos.",[T("(P120 + P100) ÷ 2",960,500,{s:30,b:1,c:SKY,a:"m"}),L("= P110 per share",960,565,{s:28,bg:YEL,c:RED})]]]},
+ recap([["Estate tax is national, proportional, ad valorem, excise and direct.","Estate tax: five characteristics"],
+   ["The gross estate covers worldwide property, except for a nonresident alien, who includes only Philippine property, subject to reciprocity.","Worldwide, except NRA: Philippine property only"],
+   ["And remember the situs guide and the fair value rules for valuation.","Situs guide and fair value rules"]])
+];
+
+/* ============ ENGINE ============ */
+const content=document.getElementById('content'),hand=document.getElementById('hand');
+const $=id=>document.getElementById(id);
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sceneMarkup=SCENES.map(sc=>sc.b.map((beat,bi)=>beat[1].map(it=>`<g class="it${it.k==="t"?" tx":""}" data-b="${bi}" data-d="${it.d}" data-x="${it.x}" data-y="${it.y}" data-s="${it.s}" transform="translate(${it.x} ${it.y}) scale(${it.s})">${it.h}</g>`).join("")).join(""));
+const totalBeats=SCENES.reduce((a,s)=>a+s.b.length,0);
+const beatStart=[];{let a=0;SCENES.forEach((s,i)=>{beatStart[i]=a;a+=s.b.length})}
+
+let si=0,bi=0,playing=false,done=false,tok=0,shown=-1,voiceOn=true,ccOn=true,voice=null;
+
+/* narrator: male only = Claude "buttery" voice. Offline, the most natural male voice on the device. */
+const DEVICE_PREF={buttery:/(Andrew|Brian|Christopher|Guy|Eric|Roger|Steffan|Davis|Tony|Jason|Ryan|Thomas|Daniel|Alex|Fred|Oliver|Arthur|David|Mark|George|James|Richard|Sean|Ravi|Google UK English Male)/i,airy:/(Ava|Emma|Jenny|Aria|Michelle|Ana|Libby|Sonia|Natasha|Clara|Jane|Nancy|Sara|Samantha|Karen|Moira|Tessa|Serena|Victoria|Zira|Hazel|Susan|Linda|Catherine|Heera|Google US English|Google UK English Female)/i};
+/* realism score: neural/natural voices first, then Google network voices; old robotic desktop voices last */
+function voiceScore(v){const n=v.name;let r=0;
+  if(/natural|neural/i.test(n))r+=8;else if(/online/i.test(n))r+=6;
+  if(/premium|enhanced|siri/i.test(n))r+=6;
+  if(/google/i.test(n))r+=4;
+  if(v.localService===false)r+=1;
+  if(/^Microsoft (David|Zira|Mark|Hazel|George|Susan|James|Linda|Richard|Catherine|Heera|Ravi|Sean)\b/i.test(n)&&!/online|natural|neural/i.test(n))r-=8;
+  if(/en-US/i.test(v.lang))r+=1;return r}
+let devVoices={buttery:null,airy:null};
+function pickVoice(){if(!window.speechSynthesis)return;const vs=speechSynthesis.getVoices();if(!vs.length)return;
+  const en=vs.filter(v=>/^en/i.test(v.lang));const pool=en.length?en:vs;
+  const score=(v,re)=>voiceScore(v)+(re.test(v.name)?30:0); /* matching gender comes first, then realism */
+  const pick=(re,not)=>pool.filter(v=>v!==not).sort((a,b)=>score(b,re)-score(a,re))[0];
+  const warm=pick(DEVICE_PREF.buttery)||pool[0];
+  const bright=pick(DEVICE_PREF.airy,warm)||warm;
+  devVoices={buttery:warm,airy:bright};voice=warm}
+function devVoice(){return devVoices.buttery||voice}
+function devPitch(){return 1} /* shifting pitch makes device voices sound synthetic */
+const WEB_PACE=1; /* normal pace: no drag between lines */
+/* sentences grouped into chunks of up to ~200 characters: few gaps between utterances, and Chrome's network voices still don't cut out on long lines */
+function sentences(t){const m=String(t).match(/[^.!?]+[.!?]+["\u201d')]*\s*|[^.!?]+$/g);const ss=(m||[t]).map(x=>x.trim()).filter(Boolean);
+  const out=[];let cur="";ss.forEach(x=>{if(cur&&(cur+" "+x).length>200){out.push(cur);cur=x}else cur=cur?cur+" "+x:x});if(cur)out.push(cur);return out}
+/* hidden timing check: open the link with #voicecheck to see real gaps between narrated lines */
+const VC=location.hash==='#voicecheck';let vcStart=0,vcFirst=null,vcLast=null,vcEnd=0,vcRows=[],vcMax=0;
+function vcBox(){if(!VC)return;let d=document.getElementById('vcbox');if(!d){d=document.createElement('pre');d.id='vcbox';d.style.cssText='position:fixed;left:8px;top:8px;z-index:9999;margin:0;max-width:min(94vw,560px);background:rgba(0,0,0,.85);color:#9f9;font:12px/1.35 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;pointer-events:none';document.body.appendChild(d)}
+  d.textContent='VOICE CHECK \u00b7 mode: '+(narr||voiceMode()||'none')+' \u00b7 voice: '+(narr==='web'?((devVoice()||{}).name||'?'):ttsVoice)+'\nstart delay (Play \u2192 first word): '+(vcFirst==null?'\u2026':Math.round(vcFirst)+' ms')+'\nlargest gap between lines: '+Math.round(vcMax)+' ms\n'+vcRows.slice(-14).join('\n')}
+function vcLine(i){if(!VC)return;const now=performance.now();
+  if(vcFirst==null&&vcStart)vcFirst=now-vcStart;
+  if(vcLast&&vcLast.i===i-1){const heard=vcLast.pos||0,ended=vcEnd>vcLast.t?vcEnd:0;const gap=ended?now-ended:(heard?now-vcLast.t-heard:null);
+    if(gap!=null)vcMax=Math.max(vcMax,gap);vcRows.push('line '+(i)+'\u2192'+(i+1)+': gap '+(gap==null?'?':Math.max(0,Math.round(gap))+' ms')+(heard?'  (line '+i+' spoken '+(heard/1000).toFixed(1)+' s)':''))}
+  vcLast={i,t:now,pos:0};vcBox()}
+function webUtt(text){const u=new SpeechSynthesisUtterance(text);const dv=devVoice();if(dv){u.voice=dv;u.lang=dv.lang}u.rate=ttsRate*WEB_PACE;u.pitch=devPitch();return u}
+if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function renderScene(s,upto,includeUpto){
+  if(shown!==s){commitEditor();ghostIt();content.innerHTML=sceneMarkup[s];camIn();content.querySelectorAll('.s').forEach(e=>e.setAttribute('pathLength','1'));shown=s;onSceneChange(s)}
+  content.querySelectorAll('.it').forEach(el=>{const b=+el.dataset.b;const show=includeUpto?b<=upto:b<upto;el.classList.toggle('go',show);el.classList.toggle('inst',show)});
+}
+function parkHand(ms){hand.style.transition=`transform ${ms||600}ms ease`;hand.style.transform='translate(1420px,820px)';hand.classList.remove('busy')}
+function moveHand(x,y,ms,ease){hand.style.transition=`transform ${ms}ms ${ease||'ease-out'}`;hand.style.transform=`translate(${x}px,${y}px)`}
+function bboxOf(el){const b=el.getBBox(),s=+el.dataset.s,x=+el.dataset.x,y=+el.dataset.y;return {x:x+b.x*s,y:y+b.y*s,w:b.width*s,h:b.height*s}}
+
+/* narration: natural Claude voice when the viewer offers it, the browser's voice otherwise */
+const DEF_VOICE='buttery'; /* default narrator: Voice: Male */
+let tts=null,ttsVoice=DEF_VOICE,ttsRate=1,userVoice=false,forceWeb=false,ttsLang='en-US';
+function useDefaultVoice(){if(!userVoice&&ttsVoice!==DEF_VOICE){ttsVoice=DEF_VOICE;$('voiceSel').value=DEF_VOICE}}
+function markVoiceSel(){const sel=$('voiceSel');[...sel.options].forEach(o=>{o.disabled=false});
+  if(!userVoice)ttsVoice=DEF_VOICE;sel.value=ttsVoice;sel.title=tts?'Claude voices':'Closest natural voices on this device';
+  useDefaultVoice();
+  if(!tts&&!window.speechSynthesis){$('voiceBtn').hidden=true;sel.hidden=true;voiceOn=false}buildTimeline()}
+if(window.claude&&window.claude.use){window.claude.use('tts').then(t=>{tts=t||null;markVoiceSel();if(t)wireTts(t)},()=>{tts=null;markVoiceSel()})}
+else setTimeout(markVoiceSel,0);
+function stopVoice(){if(window.speechSynthesis)speechSynthesis.cancel();if(tts){try{tts.stop().catch(()=>{})}catch(e){}}}
+
+/* ---- voice-led playback: the whole lesson is one continuous reading; each line's first sound starts its drawing ---- */
+const FLAT=[];SCENES.forEach((sc,s)=>sc.b.forEach((bt,b)=>FLAT.push({s,b,text:bt[0]})));
+const fiOf=(s,b)=>beatStart[s]+b;
+let gen=0,narr=null,queuedTo=-1,curFi=0,lastLineFi=-1,readingPaused=false,firstLineTimer=null;
+/* live pace calibration: measure how long the narrator really takes per character, so each drawing fits its own line */
+let lineT0=0,lineChars=0,lineFi=-1,secPerChar=.064;
+function voiceMode(){if(!voiceOn)return null;if(tts&&!forceWeb)return 'tts';if(window.speechSynthesis)return 'web';return null}
+function sceneEndFi(s){s=Math.min(s,SCENES.length-1);return beatStart[s]+SCENES[s].b.length-1}
+function linesFor(a,z,g){const out=[];for(let i=a;i<=z;i++)out.push({text:FLAT[i].text,id:g+':'+i,voice:ttsVoice,language:ttsLang});return out}
+const webUtts=[];
+function webQueue(a,z,g){if(webUtts.length>150)webUtts.splice(0,webUtts.length-150);
+  for(let i=a;i<=z;i++){const ps=sentences(FLAT[i].text);
+    ps.forEach((txt,k)=>{const u=webUtt(txt);webUtts.push(u);
+      if(k===0)u.onstart=()=>{if(g===gen)onVoiceLine(i,g)};
+      if(k===ps.length-1)u.onend=()=>{vcEnd=performance.now();if(i===FLAT.length-1&&g===gen)finishLesson()};
+      speechSynthesis.speak(u)})}}
+function wireTts(t){
+  try{t.setRate&&t.setRate(ttsRate)}catch(e){}
+  /* lock every line to English, using a tag the voice service actually supports, so legal Latin/Spanish terms never switch the narrator to another voice */
+  try{const lp=t.languages&&t.languages();if(lp&&lp.then)lp.then(ls=>{if(Array.isArray(ls)&&ls.length){ttsLang=ls.find(l=>/^en-US$/i.test(l))||ls.find(l=>/^en(-|$)/i.test(l))||ttsLang}}).catch(()=>{})}catch(e){}
+  if(VC&&t.onPosition)t.onPosition(e=>{if(vcLast&&e&&e.ms>vcLast.pos)vcLast.pos=e.ms});
+  t.onLine(e=>{if(!e.id)return;const p=e.id.split(':');const g=+p[0],i=+p[1];if(g===gen&&narr==='tts')onVoiceLine(i,g)});
+  t.onState(e=>{
+    if(e.state!=='idle'||narr!=='tts')return;
+    const r=e.reason;
+    if(r==='stopped'||r==='replaced')return;
+    if(r==='completed'){if(queuedTo>=FLAT.length-1&&lastLineFi>=FLAT.length-1)finishLesson();return}
+    if(r==='time_limit'){readingPaused=false;narr=null;return}
+    if(!playing&&!readingPaused)return;
+    gen++;readingPaused=false;narr=null;
+    if(r==='viewer_stopped'||r==='hidden'||r==='interrupted'){playing=false;updateUI();return}
+    if(r==='not_granted'||r==='unavailable'){tts=null;markVoiceSel()}
+    else{forceWeb=true}
+    if(r==='not_granted'){voiceOn=false;$('voiceBtn').classList.remove('on');$('voiceLbl').textContent='Voice off'}
+    if(playing)startPlayback(lastLineFi+1);
+  });
+}
+function onReadErr(err,g){if(g!==gen)return;const code=err&&err.code;
+  if(code==='stopped')return;
+  gen++;narr=null;readingPaused=false;
+  if(code==='no_gesture'||code==='busy'){playing=false;setCaption('Press play to continue.');updateUI();return}
+  if(code==='not_granted'){tts=null;markVoiceSel();voiceOn=false;$('voiceBtn').classList.remove('on');$('voiceLbl').textContent='Voice off'}
+  else{forceWeb=true}
+  if(playing)startPlayback(Math.max(curFi,lastLineFi+1))}
+/* when only robotic device voices exist, say once where the natural narrator is */
+let hinted=false;function voiceHint(){const dv=devVoice();if(hinted||!dv||voiceScore(dv)>=0)return;hinted=true;
+  const d=document.createElement('div');d.setAttribute('role','status');
+  d.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);max-width:min(92vw,620px);background:#1d1d1f;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:9999';
+  d.textContent='This device only has robotic voices. For a natural narrator, open the published link on claude.ai (Chrome or the Claude app), or open this file in Microsoft Edge.';
+  d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),10000)}
+function startReading(fi){
+  if(fi>=FLAT.length){finishLesson();return}
+  stopAll(true);gen++;const g=gen;lineT0=0;
+  const mode=voiceMode();narr=mode;curFi=fi;lastLineFi=-1;readingPaused=false;
+  if(VC){vcStart=performance.now();vcLast=null;vcBox()}
+  const {s,b}=FLAT[fi];
+  renderScene(s,b,false);
+  si=s;bi=b;done=false;$('bigplay').hidden=true;content.classList.remove('out');setCaption('');updateUI();
+  /* start with just two lines so the first word comes quickly; the rest is added while the narrator speaks */
+  queuedTo=Math.min(FLAT.length-1,fi+1);
+  if(mode==='tts')tts.speak(linesFor(fi,queuedTo,g),{voice:ttsVoice,rate:ttsRate,language:ttsLang}).catch(err=>onReadErr(err,g));
+  else{webQueue(fi,queuedTo,g);voiceHint()}
+  clearTimeout(firstLineTimer);
+  firstLineTimer=setTimeout(()=>{if(g===gen&&playing&&!readingPaused&&lastLineFi<fi)onVoiceLine(fi,g)},3000);
+}
+function onVoiceLine(i,g){
+  if(g!==gen||!playing)return;
+  clearTimeout(firstLineTimer);
+  if(i<=lastLineFi)return;
+  vcLine(i);
+  lastLineFi=i;curFi=i;
+  const {s,b,text}=FLAT[i];
+  const now=performance.now();
+  if(lineT0&&lineFi===i-1&&lineChars>0){const per=(now-lineT0)/1000/lineChars*effRate();if(per>.035&&per<.14)secPerChar=secPerChar*.5+per*.5}
+  lineT0=now;lineChars=text.length;lineFi=i;
+  runBeat(s,b,{led:true,fit:text.length*secPerChar/effRate()});
+  const target=Math.min(FLAT.length-1,sceneEndFi(s+1));
+  if(target>queuedTo){const a=queuedTo+1;queuedTo=target;
+    if(narr==='tts')tts.add(linesFor(a,target,g),{voice:ttsVoice,rate:ttsRate,language:ttsLang}).catch(err=>onReadErr(err,g));
+    else if(narr==='web')webQueue(a,target,g)}
+}
+function finishLesson(){gen++;narr=null;readingPaused=false;playing=false;setTimeout(updateUI,50)}
+function pausePlayback(){
+  playing=false;clearTimeout(firstLineTimer);lineT0=0;
+  if(narr){readingPaused=true;try{if(narr==='tts')tts.pause().catch(()=>{});else speechSynthesis.pause()}catch(e){}
+    tok++;beatT0=null;parkHand(300)}
+  else stopAll();
+  renderScene(si,bi,true);done=true;updateUI()}
+function resumeReading(){
+  playing=true;readingPaused=false;const nextFi=lastLineFi>=0?lastLineFi+1:curFi;
+  if(narr==='tts'){if(tts&&tts.active()){tts.resume().catch(()=>startReading(nextFi))}else startReading(nextFi)}
+  else if(narr==='web'){if(speechSynthesis.paused||speechSynthesis.speaking)speechSynthesis.resume();else startReading(nextFi)}
+  else startPlayback(nextFi);
+  updateUI()}
+function startPlayback(fi){
+  if(fi>=FLAT.length){playing=false;updateUI();return}
+  playing=true;
+  if(voiceMode())startReading(fi);
+  else{stopAll();const {s,b}=FLAT[fi];runBeat(s,b)}}
+function browserSpeak(text,end){if(!window.speechSynthesis)return end();
+  try{const u=webUtt(text);u.onend=end;u.onerror=end;speechSynthesis.speak(u)}catch(e){end()}}
+function speak(text,my){return new Promise(res=>{
+  if(!voiceOn)return res();
+  let fin=false;const end=()=>{if(!fin){fin=true;res()}};
+  setTimeout(end,text.length*95/ttsRate+4000);
+  if(tts&&!forceWeb){
+    tts.speak(text,{voice:ttsVoice,rate:ttsRate,language:ttsLang}).then(end,err=>{
+      const code=err&&err.code;
+      if(code==='not_granted'){tts=null;markVoiceSel()}
+      if(my===tok&&code==='unavailable')browserSpeak(text,end);else end()});
+    return}
+  browserSpeak(text,end)})}
+/* timeline: an estimated running time for every line, so the player can show mm:ss */
+let tStart=[],tDur=[],tTotal=1,beatT0=null;
+const fmtT=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+/* Claude voices speak between 0.7x and 1.5x; drawings and silent playback follow the full chosen speed */
+function effRate(){return voiceMode()==='tts'?Math.min(1.5,Math.max(.7,ttsRate)):ttsRate}
+function estBeat(s,b){const beat=SCENES[s].b[b];let draw=0;beat[1].forEach(it=>draw+=it.d+.33);draw/=ttsRate;
+  const speech=voiceMode()?beat[0].length*.068/effRate()+.6:(beat[0].length*.058+1.2)/ttsRate;
+  return Math.max(draw+.3,speech)+.65/ttsRate+(b===0&&s>0?.4:0)}
+function buildTimeline(){let a=0;tStart=[];tDur=[];
+  SCENES.forEach((sc,s)=>{tStart[s]=[];tDur[s]=[];sc.b.forEach((_,b)=>{tStart[s][b]=a;tDur[s][b]=estBeat(s,b);a+=tDur[s][b]})});
+  tTotal=a||1;
+  const sel=document.getElementById('sceneSel');if(sel)[...sel.options].forEach((o,i)=>{o.textContent=(i+1)+'. '+SCENES[i].t+' · '+fmtT(tStart[i][0])});
+  document.querySelectorAll('#prog .tick').forEach(t=>{t.style.left=(tStart[+t.dataset.s][0]/tTotal*100)+'%'});
+  paintTime()}
+function curTime(){const base=tStart[si]?tStart[si][bi]:0,d=tDur[si]?tDur[si][bi]:0;
+  if(done)return base+d;
+  if(beatT0!==null)return base+Math.min((performance.now()-beatT0)/1000,d-.05);
+  return base}
+function paintTime(){if(!tStart.length)return;const t=curTime();
+  document.getElementById('tc').textContent=fmtT(t)+' / '+fmtT(tTotal);
+  document.getElementById('fill').style.width=Math.min(100,t/tTotal*100)+'%'}
+setInterval(()=>{if(beatT0!==null&&!done)paintTime()},250);
+
+function setCaption(t){$('cc').textContent=ccOn?t:''}
+function updateUI(){
+  const sc=SCENES[si];
+  $('ttl').innerHTML='<b>Gross Estate</b> · ';$('ttl').appendChild(document.createTextNode((si+1)+'. '+sc.t));
+  $('sceneSel').value=String(si);
+  paintTime();$('prog').setAttribute('aria-valuenow',si+1);$('prog').setAttribute('aria-valuetext',$('tc').textContent);
+  $('playIco').innerHTML=playing?'<path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/>':'<path d="M3 1.5v13l11-6.5z"/>';
+  $('playBtn').setAttribute('aria-label',playing?'Pause':'Play');
+}
+
+/* draws one line. led:true = the voice is already speaking it (no speech here, no auto-advance), fit = seconds the line will take to say */
+async function runBeat(s,b,o){
+  o=o||{};
+  tok++;const my=tok;done=false;
+  if(!o.led){gen++;narr=null;readingPaused=false;if(window.speechSynthesis)speechSynthesis.cancel()}
+  $('bigplay').hidden=true;
+  if(shown!==s&&shown!==-1&&!reduce){content.classList.add('out');parkHand(200);await sleep(o.led?110:380);if(my!==tok)return}
+  si=s;bi=b;curFi=fiOf(s,b);renderScene(s,b,false);content.classList.remove('out');beatT0=performance.now();
+  const beat=SCENES[s].b[b];setCaption(beat[0]);updateUI();
+  const speechP=o.led?Promise.resolve():speak(beat[0],my);
+  const minRead=sleep(o.led?0:(voiceMode()?600:(beat[0].length*58+1200)/ttsRate));
+  const items=[...content.querySelectorAll(`.it[data-b="${b}"]`)];
+  let k=1/ttsRate;
+  if(o.fit){const total=items.reduce((a,el)=>a+(+el.dataset.d)+.3,0);if(total*k>o.fit*.7)k=Math.max(.12,o.fit*.7/total)} /* finish drawing by ~70% of the spoken line */
+  for(const el of items){
+    if(my!==tok)return;
+    const d=+el.dataset.d*k;
+    if(reduce){el.classList.add('go','inst');continue}
+    const bb=bboxOf(el);const isT=el.classList.contains('tx');
+    const p1=isT?[bb.x,bb.y+bb.h*.7]:[bb.x+bb.w*.15,bb.y+bb.h*.3],p2=isT?[bb.x+bb.w,bb.y+bb.h*.7]:[bb.x+bb.w*.85,bb.y+bb.h*.75];
+    moveHand(p1[0],p1[1],280*k);await sleep(290*k);if(my!==tok)return;
+    el.style.setProperty('--d',d+'s');el.classList.add('go');hand.classList.add('busy');
+    moveHand(p2[0],p2[1],d*1000,'linear');await sleep(d*1000+40);hand.classList.remove('busy');
+  }
+  if(my!==tok)return;parkHand();
+  await Promise.all([speechP,minRead]);
+  if(my!==tok)return;
+  done=true;beatT0=null;updateUI();
+  if(playing&&!o.led){await sleep(650);if(my!==tok)return;advance()}
+}
+function advance(){
+  if(bi+1<SCENES[si].b.length)runBeat(si,bi+1);
+  else if(si+1<SCENES.length)runBeat(si+1,0);
+  else{playing=false;done=true;updateUI()}
+}
+function stopAll(forReading){
+  tok++;beatT0=null;clearTimeout(firstLineTimer);
+  if(!forReading){gen++;narr=null;readingPaused=false}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(tts&&!(forReading&&voiceMode()==='tts')){try{tts.stop().catch(()=>{})}catch(e){}}
+  parkHand(300)}
+function showStatic(s,b){stopAll();si=s;bi=b;curFi=fiOf(s,b);content.classList.remove('out');renderScene(s,b,true);done=true;setCaption(SCENES[s].b[b][0]);updateUI()}
+
+function play(){
+  if(annotOn)setAnnot(false);
+  if(playing){pausePlayback();return}
+  if(readingPaused&&narr&&narr===voiceMode()){resumeReading();return}
+  let fi=fiOf(si,bi)+(done?1:0);
+  if(fi>=FLAT.length)fi=0;
+  useDefaultVoice();
+  startPlayback(fi);
+}
+function next(){const fi=fiOf(si,bi)+1;if(fi>=FLAT.length)return;
+  if(playing){startPlayback(fi);return}
+  stopAll();const t=FLAT[fi];runBeat(t.s,t.b)}
+function prev(){playing=false;
+  if(bi>0)showStatic(si,bi-1);else if(si>0)showStatic(si-1,SCENES[si-1].b.length-1);else showStatic(0,0)}
+function jumpTo(s,b){if(annotOn)setAnnot(false);if(playing)startPlayback(fiOf(s,b));else{stopAll();runBeat(s,b)}}
+function jumpScene(s){jumpTo(s,0)}
+
+/* scene select + progress ticks */
+const sel=$('sceneSel');SCENES.forEach((s,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+'. '+s.t;sel.appendChild(o)});
+sel.addEventListener('change',()=>jumpScene(+sel.value));
+const prog=$('prog');SCENES.forEach((s,i)=>{if(!i)return;const t=document.createElement('div');t.className='tick';t.dataset.s=i;prog.appendChild(t)});
+function timeToBeat(t){let s=0;while(s<SCENES.length-1&&tStart[s+1][0]<=t)s++;let b=0;while(b<SCENES[s].b.length-1&&tStart[s][b+1]<=t)b++;return [s,b]}
+prog.addEventListener('click',e=>{const r=prog.getBoundingClientRect();const t=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tTotal;const [s,b]=timeToBeat(t);jumpTo(s,b)});
+const tip=$('tip'),tipG=$('tipG'),tipLab=$('tipLab'),hov=$('hov');let tipKey='';
+function tipRender(s,b){const k=s+':'+b;if(k===tipKey)return;tipKey=k;tipG.innerHTML=sceneMarkup[s];
+  tipG.querySelectorAll('.s').forEach(e=>e.setAttribute('pathLength','1'));
+  tipG.querySelectorAll('.it').forEach(el=>{if(+el.dataset.b<=b)el.classList.add('go','inst')})}
+prog.addEventListener('mousemove',e=>{const r=prog.getBoundingClientRect();const f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));const [s,b]=timeToBeat(f*tTotal);
+  tipRender(s,b);tipLab.textContent=fmtT(f*tTotal)+'  ·  '+SCENES[s].t;tip.hidden=false;hov.style.width=(f*100)+'%';
+  const w=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-w,f*r.width-w/2))+'px'});
+prog.addEventListener('mouseleave',()=>{tip.hidden=true;hov.style.width='0'});
+buildTimeline();
+prog.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();jumpScene(Math.min(SCENES.length-1,si+1))}if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();jumpScene(Math.max(0,si-1))}});
+
+$('playBtn').addEventListener('click',play);
+$('bigplay').addEventListener('click',e=>{e.stopPropagation();startPlayback(0)});
+$('boardwrap').addEventListener('click',()=>{if(annotOn)return;if(!$('bigplay').hidden)startPlayback(0);else play()});
+$('nextBtn').addEventListener('click',next);
+$('prevBtn').addEventListener('click',prev);
+$('voiceBtn').addEventListener('click',()=>{voiceOn=!voiceOn;$('voiceBtn').classList.toggle('on',voiceOn);$('voiceBtn').setAttribute('aria-pressed',String(voiceOn));$('voiceLbl').textContent=voiceOn?'Voice on':'Voice off';if(!voiceOn)stopVoice();
+  if(playing)startPlayback(Math.min(FLAT.length-1,fiOf(si,bi)+1))});
+function previewVoice(){if(playing||!voiceOn)return;stopVoice();tok++;speak("Hi! This is how I'll narrate the lesson on the gross estate.",tok)}
+$('voiceSel').addEventListener('change',e=>{ttsVoice=e.target.value;userVoice=true;forceWeb=false;if(playing&&narr)startPlayback(Math.min(FLAT.length-1,fiOf(si,bi)+1));else previewVoice()});
+$('voiceBtn').addEventListener('click',buildTimeline);
+$('speedSel').addEventListener('change',e=>{ttsRate=+e.target.value;buildTimeline();
+  if(tts&&tts.setRate){try{tts.setRate(Math.min(1.5,Math.max(.7,ttsRate)))}catch(err){}}
+  if(playing&&narr==='web')startPlayback(Math.min(FLAT.length-1,fiOf(si,bi)+1));
+  previewVoice()});
+$('ccBtn').addEventListener('click',()=>{ccOn=!ccOn;$('ccBtn').classList.toggle('on',ccOn);$('ccBtn').setAttribute('aria-pressed',String(ccOn));setCaption(SCENES[si].b[bi][0])});
+$('fsBtn').addEventListener('click',()=>{try{if(document.fullscreenElement){document.exitFullscreen().catch(()=>{})}else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}}catch(e){}});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;
+  if(annotKey(e))return;
+  if(e.key===' '||e.key==='k'){if(e.target.tagName==='BUTTON')return;e.preventDefault();if(!$('bigplay').hidden)startPlayback(0);else play()}
+  else if(e.key==='ArrowRight'){e.preventDefault();next()}
+  else if(e.key==='ArrowLeft'){e.preventDefault();prev()}
+  else if(e.key==='f'){$('fsBtn').click()}
+  else if(e.key==='c'){$('ccBtn').click()}
+  else if(e.key==='m'){$('voiceBtn').click()}
+});
+window.addEventListener('pagehide',()=>{if(window.speechSynthesis)speechSynthesis.cancel()});
+
+/* ============ ANNOTATIONS: zoom, write, edit ============ */
+const svgEl=$('board'),annG=$('annots'),selG=$('selbox'),wrapEl=$('boardwrap'),editEl=$('annEdit'),appEl=document.querySelector('.app');
+const SIZES={pen:[3,6,11],hl:[16,26,40],text:[26,38,56]};
+const ANN={},HIST={},dirty=new Set(),saveTimers={},saveChain={};
+let annotOn=false,tool='pen',color=RED,sizeIdx=1,selId=null,spaceHeld=false,editing=null,act=null;
+let vb={x:0,y:0,w:1280,h:720},store=null,uid=null,saveMode='local';
+const ptrs=new Map();
+const r1=v=>Math.round(v*10)/10;
+const newId=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function items(s){return ANN[s]||(ANN[s]=[])}
+function curS(){return shown<0?0:shown}
+
+/* zoom + pan via the SVG viewBox */
+function setVB(x,y,w){w=Math.min(1280,Math.max(160,w));const h=w*720/1280;x=Math.min(Math.max(x,0),1280-w);y=Math.min(Math.max(y,0),720-h);vb={x,y,w,h};
+  svgEl.setAttribute('viewBox',`${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);$('zoomLbl').textContent=Math.round(1280/w*100)+'%';if(editing)placeEditor()}
+function zoomAt(f,bx,by){const nw=Math.min(1280,Math.max(160,vb.w/f));const k=nw/vb.w;setVB(bx-(bx-vb.x)*k,by-(by-vb.y)*k,nw)}
+function zoomCenter(f){zoomAt(f,vb.x+vb.w/2,vb.y+vb.h/2)}
+function fit(){setVB(0,0,1280)}
+function toBoard(cx,cy){const r=svgEl.getBoundingClientRect();return {x:vb.x+(cx-r.left)/r.width*vb.w,y:vb.y+(cy-r.top)/r.height*vb.h}}
+
+/* render */
+function pathD(p){if(!p.length)return'';if(p.length===1)return`M${p[0][0]} ${p[0][1]} l0.01 0`;let d=`M${p[0][0]} ${p[0][1]}`;
+  for(let i=1;i<p.length-1;i++){d+=` Q${p[i][0]} ${p[i][1]} ${((p[i][0]+p[i+1][0])/2).toFixed(1)} ${((p[i][1]+p[i+1][1])/2).toFixed(1)}`}const l=p[p.length-1];return d+` L${l[0]} ${l[1]}`}
+function itemSVG(it){const tr=`transform="translate(${it.dx||0} ${it.dy||0})"`;
+  if(it.t==='x'){const lines=String(it.txt).split('\n');return `<text data-aid="${it.id}" ${tr} x="${it.x}" y="${it.y}" font-size="${it.s}" fill="${it.c}" font-family="'Patrick Hand',cursive">`+lines.map((l,i)=>`<tspan x="${it.x}" dy="${i?it.s*1.15:0}">${esc(l)||' '}</tspan>`).join('')+`</text>`}
+  return `<path data-aid="${it.id}" ${tr} d="${pathD(it.pts)}" stroke="${it.c}" stroke-width="${it.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"${it.t==='h'?' opacity=".38" style="mix-blend-mode:multiply"':''}/>`}
+function elOf(id){return annG.querySelector(`[data-aid="${id}"]`)}
+function renderAnnots(){annG.innerHTML=items(curS()).map(itemSVG).join('');renderSel()}
+function renderSel(){selG.innerHTML='';if(!selId||!annotOn)return;const it=items(curS()).find(i=>i.id===selId);const el=elOf(selId);if(!it||!el){selId=null;return}
+  const b=el.getBBox(),pad=8+(it.w?it.w/2:0);const r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  r.setAttribute('class','sel-rect');r.setAttribute('x',b.x+(it.dx||0)-pad);r.setAttribute('y',b.y+(it.dy||0)-pad);r.setAttribute('width',b.width+pad*2);r.setAttribute('height',b.height+pad*2);r.setAttribute('rx',6);r.setAttribute('vector-effect','non-scaling-stroke');selG.appendChild(r)}
+
+/* hit testing */
+function distSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((px-a[0])*dx+(py-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(a[0]+t*dx),py-(a[1]+t*dy))}
+function hit(bx,by,extra){const list=items(curS()),tol=(extra||6)*vb.w/1280;
+  for(let i=list.length-1;i>=0;i--){const it=list[i],px=bx-(it.dx||0),py=by-(it.dy||0);
+    if(it.t==='x'){const el=elOf(it.id);if(!el)continue;const b=el.getBBox();if(px>=b.x-tol&&px<=b.x+b.width+tol&&py>=b.y-tol&&py<=b.y+b.height+tol)return it}
+    else{const p=it.pts,lim=it.w/2+tol;if(p.length===1){if(Math.hypot(px-p[0][0],py-p[0][1])<=lim)return it;continue}
+      for(let j=0;j<p.length-1;j++){if(distSeg(px,py,p[j],p[j+1])<=lim)return it}}}
+  return null}
+
+/* undo / redo, per scene */
+function snap(s){const h=HIST[s]||(HIST[s]={u:[],r:[]});h.u.push(JSON.stringify(items(s)));if(h.u.length>60)h.u.shift();h.r=[];updHist()}
+function undo(){const s=curS(),h=HIST[s];if(!h||!h.u.length)return;h.r.push(JSON.stringify(items(s)));ANN[s]=JSON.parse(h.u.pop());selId=null;renderAnnots();queueSave(s);updHist()}
+function redo(){const s=curS(),h=HIST[s];if(!h||!h.r.length)return;h.u.push(JSON.stringify(items(s)));ANN[s]=JSON.parse(h.r.pop());selId=null;renderAnnots();queueSave(s);updHist()}
+function updHist(){const h=HIST[curS()];$('undoBtn').disabled=!(h&&h.u.length);$('redoBtn').disabled=!(h&&h.r.length)}
+
+/* saving: the viewer's own private storage when available, this browser otherwise */
+function setSaveState(t){$('saveState').textContent=t}
+function queueSave(s){dirty.add(s);clearTimeout(saveTimers[s]);setSaveState('Saving…');saveTimers[s]=setTimeout(()=>persist(s),700)}
+function persist(s){
+  saveLocal();
+  if(saveMode==='cloud'&&store&&uid){const data={items:JSON.parse(JSON.stringify(items(s))),updated:Date.now()};
+    saveChain[s]=(saveChain[s]||Promise.resolve()).then(()=>store.collection('data/users/'+uid).doc('scene-'+s).set(data)).then(
+      ()=>setSaveState('Saved to your account'),
+      err=>setSaveState(err&&err.code==='quota_exceeded'?'Account storage full; saved on this device':'Saved on this device only'))}
+  else setSaveState('Saved on this device')}
+function saveLocal(){try{localStorage.setItem('ge-annots-v1',JSON.stringify(ANN))}catch(e){if(saveMode!=='cloud')setSaveState('Not saved: browser storage is blocked')}}
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem('ge-annots-v1')||'{}');Object.keys(o).forEach(k=>{if(!dirty.has(+k)&&Array.isArray(o[k]))ANN[+k]=o[k]})}catch(e){}}
+
+/* text editor */
+function openEditor(it,bx,by){commitEditor();const s=it?it.s:SIZES.text[sizeIdx];
+  editing=it?{id:it.id,x:it.x+(it.dx||0),y:it.y+(it.dy||0),s,c:it.c}:{id:null,x:bx,y:by,s,c:color};
+  if(it){const el=elOf(it.id);if(el)el.style.opacity='0'}
+  editEl.value=it?it.txt:'';editEl.style.color=editing.c;editEl.hidden=false;placeEditor();sizeEditor();setTimeout(()=>editEl.focus(),0)}
+function placeEditor(){if(!editing)return;const r=svgEl.getBoundingClientRect(),wr=wrapEl.getBoundingClientRect(),k=r.width/vb.w;
+  editEl.style.left=(r.left-wr.left+(editing.x-vb.x)*k-6)+'px';editEl.style.top=(r.top-wr.top+(editing.y-editing.s*.95-vb.y)*k-4)+'px';editEl.style.fontSize=(editing.s*k)+'px'}
+function sizeEditor(){if(!editing)return;const k=svgEl.getBoundingClientRect().width/vb.w;const longest=Math.max(4,...editEl.value.split('\n').map(l=>l.length));
+  editEl.style.width=Math.min(wrapEl.clientWidth-8,longest*editing.s*k*.5+30)+'px';editEl.style.height='auto';editEl.style.height=editEl.scrollHeight+'px'}
+function commitEditor(){if(!editing)return;const ed=editing;editing=null;editEl.hidden=true;const val=editEl.value.replace(/\s+$/,'');const s=curS();
+  if(ed.id){const it=items(s).find(i=>i.id===ed.id);if(it&&(val!==it.txt||ed.c!==it.c)){snap(s);if(!val){ANN[s]=items(s).filter(i=>i!==it);if(selId===it.id)selId=null}else{it.txt=val;it.c=ed.c}queueSave(s)}}
+  else if(val){snap(s);items(s).push({id:newId(),t:'x',x:r1(ed.x),y:r1(ed.y),s:ed.s,c:ed.c,txt:val,dx:0,dy:0});queueSave(s)}
+  renderAnnots()}
+editEl.addEventListener('input',sizeEditor);
+editEl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){e.preventDefault();commitEditor()}});
+editEl.addEventListener('blur',()=>setTimeout(()=>{if(editing&&document.activeElement!==editEl)commitEditor()},0));
+editEl.addEventListener('pointerdown',e=>e.stopPropagation());
+editEl.addEventListener('click',e=>e.stopPropagation());
+
+/* pointer input: draw, erase, select/move, pan, pinch-zoom */
+function eraseAt(p){const h=hit(p.x,p.y,10);if(!h)return;const s=curS();if(!act.snapped){snap(s);act.snapped=true}
+  ANN[s]=items(s).filter(i=>i!==h);const el=elOf(h.id);if(el)el.remove();if(selId===h.id){selId=null;renderSel()}}
+svgEl.addEventListener('pointerdown',e=>{
+  if(!annotOn)return;
+  e.preventDefault();
+  if(editing)commitEditor();
+  try{svgEl.setPointerCapture(e.pointerId)}catch(err){}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){if(act&&act.tmp)act.tmp.remove();const [a,b]=[...ptrs.values()];act={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},vb0:{...vb}};return}
+  if(ptrs.size>2)return;
+  const p=toBoard(e.clientX,e.clientY);
+  const t=(e.button===1||spaceHeld)?'pan':tool;
+  if(t==='pan'){act={type:'pan',sx:e.clientX,sy:e.clientY,vb0:{...vb}};wrapEl.classList.add('panning');return}
+  if(t==='pen'||t==='hl'){const it={id:newId(),t:t==='pen'?'p':'h',pts:[[r1(p.x),r1(p.y)]],c:color,w:SIZES[t][sizeIdx],dx:0,dy:0};
+    annG.insertAdjacentHTML('beforeend',itemSVG(it));act={type:'draw',it,tmp:annG.lastElementChild};return}
+  if(t==='text'){const h=hit(p.x,p.y);if(h&&h.t==='x')openEditor(h);else openEditor(null,p.x,p.y);return}
+  if(t==='erase'){act={type:'erase',snapped:false};eraseAt(p);return}
+  if(t==='select'){const h=hit(p.x,p.y);selId=h?h.id:null;renderSel();if(h)act={type:'drag',it:h,sx:p.x,sy:p.y,dx0:h.dx||0,dy0:h.dy||0,moved:false}}
+});
+svgEl.addEventListener('pointermove',e=>{
+  if(!annotOn||!ptrs.has(e.pointerId))return;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!act)return;
+  const r=svgEl.getBoundingClientRect();
+  if(act.type==='pinch'){if(ptrs.size<2)return;const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},v0=act.vb0;
+    const bx=v0.x+(act.m0.x-r.left)/r.width*v0.w,by=v0.y+(act.m0.y-r.top)/r.height*v0.h;const nw=Math.min(1280,Math.max(160,v0.w*act.d0/d)),nh=nw*720/1280;
+    setVB(bx-(m.x-r.left)/r.width*nw,by-(m.y-r.top)/r.height*nh,nw);return}
+  if(act.type==='pan'){setVB(act.vb0.x-(e.clientX-act.sx)/r.width*act.vb0.w,act.vb0.y-(e.clientY-act.sy)/r.height*act.vb0.h,act.vb0.w);return}
+  const p=toBoard(e.clientX,e.clientY);
+  if(act.type==='draw'){const pts=act.it.pts,l=pts[pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>=1.5*vb.w/1280){pts.push([r1(p.x),r1(p.y)]);act.tmp.setAttribute('d',pathD(pts))}return}
+  if(act.type==='erase'){eraseAt(p);return}
+  if(act.type==='drag'){if(!act.moved){snap(curS());act.moved=true}act.it.dx=r1(act.dx0+p.x-act.sx);act.it.dy=r1(act.dy0+p.y-act.sy);
+    const el=elOf(act.it.id);if(el)el.setAttribute('transform',`translate(${act.it.dx} ${act.it.dy})`);renderSel()}
+});
+function endPtr(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(!act)return;
+  if(act.type==='pinch'){if(!ptrs.size)act=null;return}
+  const s=curS();
+  if(act.type==='draw'){snap(s);items(s).push(act.it);queueSave(s)}
+  else if(act.type==='erase'&&act.snapped)queueSave(s);
+  else if(act.type==='drag'&&act.moved)queueSave(s);
+  else if(act.type==='pan')wrapEl.classList.remove('panning');
+  act=null}
+svgEl.addEventListener('pointerup',endPtr);
+svgEl.addEventListener('pointercancel',e=>{if(act&&act.type==='draw'){act.tmp.remove();act=null}wrapEl.classList.remove('panning');endPtr(e)});
+svgEl.addEventListener('dblclick',e=>{if(!annotOn||tool!=='select')return;const p=toBoard(e.clientX,e.clientY);const h=hit(p.x,p.y);if(h&&h.t==='x')openEditor(h)});
+svgEl.addEventListener('wheel',e=>{if(!(annotOn||e.ctrlKey))return;e.preventDefault();const p=toBoard(e.clientX,e.clientY);zoomAt(Math.exp(-e.deltaY*.0015),p.x,p.y)},{passive:false});
+
+/* toolbar */
+const toolBtns=[...document.querySelectorAll('[data-tool]')];
+function setTool(t){tool=t;toolBtns.forEach(b=>b.classList.toggle('act',b.dataset.tool===t));wrapEl.dataset.tool=t;if(t!=='select'&&selId){selId=null;renderSel()}}
+toolBtns.forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+const swatches=[...document.querySelectorAll('[data-c]')];
+swatches.forEach(b=>b.addEventListener('click',()=>{color=b.dataset.c;swatches.forEach(x=>x.classList.toggle('act',x===b));
+  const s=curS(),it=selId&&items(s).find(i=>i.id===selId);if(it){snap(s);it.c=color;renderAnnots();queueSave(s)}}));
+const sizeBtns=[...document.querySelectorAll('[data-sz]')];
+sizeBtns.forEach(b=>b.addEventListener('click',()=>{sizeIdx=+b.dataset.sz;sizeBtns.forEach(x=>x.classList.toggle('act',x===b));
+  const s=curS(),it=selId&&items(s).find(i=>i.id===selId);if(it){snap(s);if(it.t==='x')it.s=SIZES.text[sizeIdx];else it.w=(it.t==='h'?SIZES.hl:SIZES.pen)[sizeIdx];renderAnnots();queueSave(s)}}));
+$('undoBtn').addEventListener('click',undo);
+$('redoBtn').addEventListener('click',redo);
+$('clearBtn').addEventListener('click',()=>{const s=curS();if(!items(s).length)return;snap(s);ANN[s]=[];selId=null;renderAnnots();queueSave(s)});
+$('zoomIn').addEventListener('click',()=>zoomCenter(1.25));
+$('zoomOut').addEventListener('click',()=>zoomCenter(.8));
+$('zoomFit').addEventListener('click',fit);
+
+function setAnnot(on){
+  if(on&&!$('bigplay').hidden){si=0;bi=SCENES[0].b.length-1}
+  annotOn=on;$('annoBtn').classList.toggle('on',on);$('annoBtn').setAttribute('aria-pressed',String(on));
+  $('annobar').hidden=!on;appEl.classList.toggle('annotating',on);wrapEl.classList.toggle('annot',on);
+  if(on){playing=false;stopAll();renderScene(si,bi,true);done=true;updateUI();$('bigplay').hidden=true;setTool(tool);updHist()}
+  else{commitEditor();selId=null;renderSel();fit()}
+  setTimeout(()=>{if(editing)placeEditor()},60)}
+$('annoBtn').addEventListener('click',()=>setAnnot(!annotOn));
+window.addEventListener('resize',()=>{if(editing)placeEditor()});
+
+function onSceneChange(){selId=null;renderAnnots();fit();updHist()}
+
+function annotKey(e){
+  const k=e.key.toLowerCase();
+  if(k==='a'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setAnnot(!annotOn);return true}
+  if(!annotOn)return false;
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return true}
+  if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return true}
+  if(e.ctrlKey||e.metaKey||e.altKey)return false;
+  const map={v:'select',p:'pen',h:'hl',t:'text',e:'erase',g:'pan'};
+  if(map[k]){setTool(map[k]);return true}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(selId){const s=curS();snap(s);ANN[s]=items(s).filter(i=>i.id!==selId);selId=null;renderAnnots();queueSave(s)}return true}
+  if(e.key==='+'||e.key==='='){zoomCenter(1.25);return true}
+  if(e.key==='-'){zoomCenter(.8);return true}
+  if(e.key==='0'){fit();return true}
+  if(e.key===' '){e.preventDefault();spaceHeld=true;return true}
+  if(e.key==='Escape'){if(selId){selId=null;renderSel()}else setAnnot(false);return true}
+  return false}
+document.addEventListener('keyup',e=>{if(e.key===' ')spaceHeld=false});
+
+/* load saved notes */
+loadLocal();
+(async()=>{
+  try{
+    if(!(window.claude&&window.claude.use))return;
+    const pair=await Promise.race([Promise.all([window.claude.use('db'),window.claude.use('user')]),new Promise(r=>setTimeout(()=>r(null),10000))]);
+    if(!pair||!pair[0]||!pair[1])return;
+    const id=await pair[1].id();if(!id)return;
+    store=pair[0];uid=id;
+    const q=await Promise.race([store.collection('data/users/'+uid).get(),new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),10000))]);
+    q.docs.forEach(d=>{const m=/^scene-(\d+)$/.exec(d.id);if(!m||!d.exists)return;const s=+m[1];if(dirty.has(s))return;const it=(d.data()||{}).items;if(Array.isArray(it))ANN[s]=JSON.parse(JSON.stringify(it))});
+    saveMode='cloud';setSaveState('Notes sync to your account');renderAnnots();
+  }catch(err){saveMode='local';store=null}
+})();
+
+/* resting frame: title scene fully drawn */
+renderScene(0,SCENES[0].b.length-1,true);
+setCaption('Press play to start the lesson.');
+updateUI();
+})();
+</script>
+</body></html>
